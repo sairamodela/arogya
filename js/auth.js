@@ -29,17 +29,23 @@ function getCurrentUser() {
 }
 
 // Sign Up
-async function signUpUser(email, password) {
+async function signUpUser(email, password, firstName = '', lastName = '') {
     if (supabaseClient) {
         const { data, error } = await supabaseClient.auth.signUp({
             email: email,
             password: password,
+            options: {
+                data: { first_name: firstName, last_name: lastName }
+            }
         });
         if (error) throw error;
         
         const user = data.user;
         if (user) {
-            return { id: user.id, email: user.email, isMock: false };
+            // Seed initial profile data with name
+            const sessionUser = { id: user.id, email: user.email, firstName, lastName, isMock: false };
+            seedInitialProfile(sessionUser);
+            return sessionUser;
         } else {
             throw new Error("Registration successful! Please check your email for a confirmation link.");
         }
@@ -52,8 +58,31 @@ async function signUpUser(email, password) {
         users[email] = password;
         localStorage.setItem('nutritrack_mock_users', JSON.stringify(users));
         
-        return { id: email, email: email, isMock: true };
+        const sessionUser = { id: email, email: email, firstName, lastName, isMock: true };
+        seedInitialProfile(sessionUser);
+        return sessionUser;
     }
+}
+
+// Seed initial profile with signup name so it's available on first login
+function seedInitialProfile(user) {
+    const initialData = {
+        goals: { calories: null, protein: null, carbs: null, fat: null },
+        profile: {
+            firstName: user.firstName || '',
+            lastName: user.lastName || '',
+            age: null, weight: null, height: null,
+            gender: 'male', activity: 1.55, goal: 'maintain', weeklyTarget: '0'
+        },
+        recommendedGoals: { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 },
+        isCustomGoals: false,
+        entries: {},
+        weights: [],
+        water: {},
+        currentDate: new Date().toISOString().split('T')[0]
+    };
+    // Store locally — will be loaded on first login
+    localStorage.setItem(`nutritrack_data_${user.id}`, JSON.stringify(initialData));
 }
 
 // Sign In

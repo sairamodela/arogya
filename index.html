@@ -29,20 +29,41 @@
             <div class="auth-error" id="authError"></div>
             
             <form id="authForm" onsubmit="handleAuthSubmit(event)">
+                <div class="form-row hidden" id="authNameFields">
+                    <div class="form-group">
+                        <label class="form-label">First Name</label>
+                        <input type="text" class="form-input" id="authFirstName" placeholder="First name">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last Name</label>
+                        <input type="text" class="form-input" id="authLastName" placeholder="Last name">
+                    </div>
+                </div>
                 <div class="form-group">
                     <label class="form-label">Email Address</label>
                     <input type="email" class="form-input" id="authEmail" required placeholder="name@example.com">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Password</label>
-                    <input type="password" class="form-input" id="authPassword" required placeholder="••••••••" minlength="6">
+                    <div class="password-input-wrapper">
+                        <input type="password" class="form-input" id="authPassword" required placeholder="Password" minlength="6">
+                        <button type="button" class="btn-toggle-password" onclick="togglePasswordVisibility()">
+                            <!-- Eye icon -->
+                            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <!-- Eye-off icon -->
+                            <svg class="icon-eye-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
                 <button type="submit" class="btn-primary" id="authSubmitBtn">Sign In</button>
             </form>
             
-            <div class="auth-footer" id="authFooterText">
-                Running in Local Mock Mode. Add Supabase keys in config.js to sync to cloud database.
-            </div>
         </div>
     </div>
 
@@ -52,7 +73,7 @@
         <!-- DASHBOARD PAGE -->
         <div class="page active" id="page-dashboard">
             <div class="header">
-                <div class="header-title">Today</div>
+                <div class="header-title" id="dashboardGreeting">Today</div>
                 <div class="header-sub" id="currentDate">Monday, Jan 15</div>
             </div>
 
@@ -183,7 +204,7 @@
                 </div>
                 <div class="weight-input-group">
                     <input type="number" class="form-input" id="weightInput" placeholder="Enter weight (kg)" step="0.1">
-                    <button class="btn-primary" onclick="logWeight()"
+                    <button class="btn-primary" id="btnLogWeight" onclick="logWeight()"
                         style="margin-top: 0; width: auto; padding: 14px 24px;">Log</button>
                 </div>
             </div>
@@ -212,30 +233,41 @@
 
             <div class="card">
                 <div class="card-title">Account</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">First Name</label>
+                        <input type="text" class="form-input" id="userFirstName" placeholder="First name" oninput="saveProfile()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last Name</label>
+                        <input type="text" class="form-input" id="userLastName" placeholder="Last name" oninput="saveProfile()">
+                    </div>
+                </div>
                 <div style="font-size: 14px; margin-bottom: 16px; color: var(--uber-gray);" id="profileEmailDisplay">Logged in as: -</div>
-                <button class="btn-outline" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
+                <button class="btn-outline" id="btnLogout" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
             </div>
 
             <div class="card">
                 <div class="card-title">Daily Goals</div>
                 <div class="form-group">
                     <label class="form-label">Calories (kcal)</label>
-                    <input type="number" class="form-input" id="goalCalories" value="2000" onchange="updateGoals()">
+                    <input type="number" class="form-input" id="goalCalories" placeholder="Calories (kcal)" onchange="updateGoals()">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Protein (g)</label>
-                        <input type="number" class="form-input" id="goalProtein" value="150" onchange="updateGoals()">
+                        <input type="number" class="form-input" id="goalProtein" placeholder="Protein (g)" onchange="updateGoals()">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Carbs (g)</label>
-                        <input type="number" class="form-input" id="goalCarbs" value="250" onchange="updateGoals()">
+                        <input type="number" class="form-input" id="goalCarbs" placeholder="Carbs (g)" onchange="updateGoals()">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Fat (g)</label>
-                    <input type="number" class="form-input" id="goalFat" value="65" onchange="updateGoals()">
+                    <input type="number" class="form-input" id="goalFat" placeholder="Fat (g)" onchange="updateGoals()">
                 </div>
+                <button class="btn-outline hidden" id="btnResetGoals" onclick="resetToGoalsRecommendation()" style="margin-top: 12px;">Reset to Recommended</button>
             </div>
 
             <div class="card">
@@ -243,18 +275,17 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Age</label>
-                        <input type="number" class="form-input" id="userAge" value="30" onchange="saveProfile()">
+                        <input type="number" class="form-input" id="userAge" placeholder="Age (years)" oninput="saveProfile()">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Weight (kg)</label>
-                        <input type="number" class="form-input" id="userWeight" value="70" step="0.1"
-                            onchange="saveProfile()">
+                        <input type="number" class="form-input" id="userWeight" placeholder="Weight (kg)" step="0.1" oninput="saveProfile()">
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Height (cm)</label>
-                        <input type="number" class="form-input" id="userHeight" value="175" onchange="saveProfile()">
+                        <input type="number" class="form-input" id="userHeight" placeholder="Height (cm)" oninput="saveProfile()">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Gender</label>
@@ -274,15 +305,33 @@
                         <option value="1.9">Extra Active</option>
                     </select>
                 </div>
-                <button class="btn-secondary" onclick="calculateTDEE()">Calculate TDEE</button>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Goal</label>
+                        <select class="form-select" id="userGoal" onchange="handleGoalChange()">
+                            <option value="lose">Lose Weight</option>
+                            <option value="maintain" selected>Maintain Weight</option>
+                            <option value="gain">Gain Weight</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Weekly Target</label>
+                        <select class="form-select" id="userWeeklyTarget" onchange="saveProfile()">
+                            <!-- Generated dynamically -->
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-primary" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" style="margin-top: 16px;" disabled>Calculate TDEE</button>
+                <div class="nutrition-stats" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--uber-border); display: flex; justify-content: space-between; font-size: 14px; color: var(--uber-gray);">
+                    <div>BMR: <span id="bmrDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
+                    <div>TDEE: <span id="tdeeDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
+                </div>
             </div>
 
             <div class="card">
                 <div class="card-title">Data</div>
-                <button class="btn-outline" onclick="exportData()">Export Data (JSON)</button>
-                <button class="btn-outline" onclick="document.getElementById('fileInput').click()">Import Data</button>
-                <input type="file" id="fileInput" accept=".json" onchange="importData(this)">
-                <button class="btn-secondary" onclick="clearAllData()"
+                <button class="btn-outline" id="btnExportReport" onclick="exportReport()">📄 Export Report</button>
+                <button class="btn-secondary" id="btnClearData" onclick="clearAllData()"
                     style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 12px;">Clear All
                     Data</button>
             </div>
@@ -364,7 +413,7 @@
                     <input type="text" class="form-input" id="customFoodServing"
                         placeholder="e.g., 100g, 1 cup, 1 piece">
                 </div>
-                <button class="btn-primary" onclick="addCustomFood()">Add Custom Food</button>
+                <button class="btn-primary" id="btnSubmitCustomFood" onclick="addCustomFood()">Add Custom Food</button>
             </div>
         </div>
     </div>
@@ -412,6 +461,7 @@
     <script src="js/auth.js"></script>
     <script src="js/data.js"></script>
     <script src="js/charts.js"></script>
+    <script src="js/nutritionCalculator.js"></script>
     <script src="js/app.js"></script>
 </body>
 

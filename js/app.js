@@ -1,8 +1,10 @@
 // ==================== DATA & STATE ====================
 
 let appData = {
-    goals: { calories: 2000, protein: 150, carbs: 250, fat: 65 },
-    profile: { age: 30, weight: 70, height: 175, gender: 'male', activity: 1.55 },
+    goals: { calories: null, protein: null, carbs: null, fat: null },
+    profile: { firstName: '', lastName: '', age: null, weight: null, height: null, gender: 'male', activity: 1.55, goal: 'maintain', weeklyTarget: '0' },
+    recommendedGoals: { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 },
+    isCustomGoals: false,
     entries: {},
     weights: [],
     water: {},
@@ -19,11 +21,11 @@ function loadData() {
     // Legacy loadData logic is now handled in checkAuthStatus & loadUserData
 }
 
-function saveData() {
+async function saveData() {
     const user = getCurrentUser();
     if (user) {
         localStorage.setItem(`nutritrack_data_${user.id}`, JSON.stringify(appData));
-        saveUserData(appData);
+        await saveUserData(appData);
     }
 }
 
@@ -37,6 +39,7 @@ function switchAuthTab(mode) {
     const tabRegister = document.getElementById('tabRegister');
     const authSubmitBtn = document.getElementById('authSubmitBtn');
     const errorDiv = document.getElementById('authError');
+    const nameFields = document.getElementById('authNameFields');
     
     errorDiv.style.display = 'none';
     document.getElementById('authPassword').value = ''; // Security: clear password field
@@ -45,10 +48,12 @@ function switchAuthTab(mode) {
         tabLogin.classList.add('active');
         tabRegister.classList.remove('active');
         authSubmitBtn.textContent = 'Sign In';
+        nameFields.classList.add('hidden');
     } else {
         tabLogin.classList.remove('active');
         tabRegister.classList.add('active');
         authSubmitBtn.textContent = 'Create Account';
+        nameFields.classList.remove('hidden');
     }
 }
 
@@ -57,8 +62,10 @@ async function handleAuthSubmit(event) {
     const email = document.getElementById('authEmail').value;
     const password = document.getElementById('authPassword').value;
     const errorDiv = document.getElementById('authError');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
     
     errorDiv.style.display = 'none';
+    authSubmitBtn.classList.add('btn-loading');
     
     try {
         if (currentAuthMode === 'login') {
@@ -66,23 +73,40 @@ async function handleAuthSubmit(event) {
             showToast('Logged in! 👋');
             checkAuthStatus();
         } else {
-            await signUpUser(email, password);
+            const firstName = (document.getElementById('authFirstName').value || '').trim();
+            const lastName = (document.getElementById('authLastName').value || '').trim();
+
+            if (!firstName) {
+                throw new Error('Please enter your first name.');
+            }
+
+            await signUpUser(email, password, firstName, lastName);
             showToast('Account created! Please sign in. 🎉');
             switchAuthTab('login');
-            // Populate email back in case switchAuthTab cleared inputs, but switchAuthTab only clears password!
             document.getElementById('authEmail').value = email;
         }
     } catch (err) {
         errorDiv.textContent = err.message;
         errorDiv.style.display = 'block';
+    } finally {
+        authSubmitBtn.classList.remove('btn-loading');
     }
 }
 
 async function handleLogout() {
     if (confirm('Are you sure you want to log out?')) {
-        await signOutUser();
-        showToast('Logged out');
-        checkAuthStatus();
+        const btn = document.getElementById('btnLogout');
+        btn.classList.add('btn-loading');
+        try {
+            await signOutUser();
+            showToast('Logged out');
+            checkAuthStatus();
+        } catch (err) {
+            showToast('Log out failed. Try again.');
+            console.error(err);
+        } finally {
+            btn.classList.remove('btn-loading');
+        }
     }
 }
 
@@ -92,15 +116,6 @@ async function checkAuthStatus() {
     const mainContent = document.getElementById('mainContent');
     const navBar = document.getElementById('navBar');
     const fabBtn = document.getElementById('fabBtn');
-    
-    const footerText = document.getElementById('authFooterText');
-    if (supabaseClient) {
-        footerText.textContent = "Connected to Supabase cloud database.";
-        footerText.style.color = "var(--uber-green)";
-    } else {
-        footerText.textContent = "Running in Local Mock Mode. Add Supabase keys in config.js to sync to cloud database.";
-        footerText.style.color = "var(--uber-gray)";
-    }
 
     if (user) {
         authPage.classList.add('hidden');
@@ -117,14 +132,30 @@ async function checkAuthStatus() {
         
         document.getElementById('profileEmailDisplay').textContent = `Logged in as: ${user.email}`;
 
+        // Backwards compat for name fields
+        if (!appData.profile.firstName) appData.profile.firstName = '';
+        if (!appData.profile.lastName) appData.profile.lastName = '';
+
         // Load database or local mock database user specific data
         const fetchedData = await loadUserData();
         if (fetchedData) {
             appData = fetchedData;
+            // Backwards compatibility migration
+            if (!appData.profile) appData.profile = {};
+            if (appData.profile.goal === undefined) appData.profile.goal = 'maintain';
+            if (appData.profile.weeklyTarget === undefined) appData.profile.weeklyTarget = '0';
+            if (!appData.profile.firstName) appData.profile.firstName = '';
+            if (!appData.profile.lastName) appData.profile.lastName = '';
+            if (!appData.recommendedGoals) {
+                appData.recommendedGoals = { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 };
+            }
+            if (appData.isCustomGoals === undefined) appData.isCustomGoals = false;
         } else {
             appData = {
-                goals: { calories: 2000, protein: 150, carbs: 250, fat: 65 },
-                profile: { age: 30, weight: 70, height: 175, gender: 'male', activity: 1.55 },
+                goals: { calories: null, protein: null, carbs: null, fat: null },
+                profile: { firstName: '', lastName: '', age: null, weight: null, height: null, gender: 'male', activity: 1.55, goal: 'maintain', weeklyTarget: '0' },
+                recommendedGoals: { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 },
+                isCustomGoals: false,
                 entries: {},
                 weights: [],
                 water: {},
@@ -132,18 +163,47 @@ async function checkAuthStatus() {
             };
         }
         
-        // Re-populate goals
-        document.getElementById('goalCalories').value = appData.goals.calories;
-        document.getElementById('goalProtein').value = appData.goals.protein;
-        document.getElementById('goalCarbs').value = appData.goals.carbs;
-        document.getElementById('goalFat').value = appData.goals.fat;
+        // Re-populate goals in inputs
+        document.getElementById('goalCalories').value = appData.goals.calories !== null && appData.goals.calories !== undefined ? appData.goals.calories : '';
+        document.getElementById('goalProtein').value = appData.goals.protein !== null && appData.goals.protein !== undefined ? appData.goals.protein : '';
+        document.getElementById('goalCarbs').value = appData.goals.carbs !== null && appData.goals.carbs !== undefined ? appData.goals.carbs : '';
+        document.getElementById('goalFat').value = appData.goals.fat !== null && appData.goals.fat !== undefined ? appData.goals.fat : '';
 
         if (appData.profile) {
-            document.getElementById('userAge').value = appData.profile.age;
-            document.getElementById('userWeight').value = appData.profile.weight;
-            document.getElementById('userHeight').value = appData.profile.height;
-            document.getElementById('userGender').value = appData.profile.gender;
-            document.getElementById('userActivity').value = appData.profile.activity;
+            document.getElementById('userFirstName').value = appData.profile.firstName || '';
+            document.getElementById('userLastName').value = appData.profile.lastName || '';
+            document.getElementById('userAge').value = appData.profile.age !== null && appData.profile.age !== undefined ? appData.profile.age : '';
+            document.getElementById('userWeight').value = appData.profile.weight !== null && appData.profile.weight !== undefined ? appData.profile.weight : '';
+            document.getElementById('userHeight').value = appData.profile.height !== null && appData.profile.height !== undefined ? appData.profile.height : '';
+            document.getElementById('userGender').value = appData.profile.gender || 'male';
+            document.getElementById('userActivity').value = appData.profile.activity || '1.55';
+            document.getElementById('userGoal').value = appData.profile.goal || 'maintain';
+            updateWeeklyTargetOptions(appData.profile.goal || 'maintain', appData.profile.weeklyTarget);
+        }
+
+        // Update dashboard greeting
+        updateGreeting();
+
+        // Render BMR / TDEE displays
+        const bmr = appData.recommendedGoals.bmr || 0;
+        const tdee = appData.recommendedGoals.tdee || 0;
+        document.getElementById('bmrDisplay').textContent = bmr ? Math.round(bmr).toLocaleString() : '-';
+        document.getElementById('tdeeDisplay').textContent = tdee ? Math.round(tdee).toLocaleString() : '-';
+
+        // Toggle Reset Button
+        const resetBtn = document.getElementById('btnResetGoals');
+        if (appData.isCustomGoals) {
+            resetBtn.classList.remove('hidden');
+        } else {
+            resetBtn.classList.add('hidden');
+        }
+
+        // Toggle Calculate Button
+        const calcBtn = document.getElementById('btnCalculateRecs');
+        if (appData.profile && appData.profile.age && appData.profile.weight && appData.profile.height) {
+            calcBtn.disabled = false;
+        } else {
+            calcBtn.disabled = true;
         }
 
         setupDateStrip();
@@ -229,6 +289,23 @@ function updateDateDisplay() {
         new Date().toLocaleDateString('en-US', options);
 }
 
+function updateGreeting() {
+    const el = document.getElementById('dashboardGreeting');
+    if (!el) return;
+    const hour = new Date().getHours();
+    let timeGreeting;
+    if (hour < 12) timeGreeting = 'Good Morning';
+    else if (hour < 17) timeGreeting = 'Good Afternoon';
+    else timeGreeting = 'Good Evening';
+
+    const firstName = (appData.profile && appData.profile.firstName) || '';
+    if (firstName) {
+        el.textContent = `${timeGreeting}, ${firstName} 👋`;
+    } else {
+        el.textContent = timeGreeting;
+    }
+}
+
 // ==================== DASHBOARD ====================
 
 function updateDashboard() {
@@ -236,17 +313,23 @@ function updateDashboard() {
     const totals = calculateTotals(entries);
     const goals = appData.goals;
 
+    // Safe goal values (fallback to 1 to prevent division by zero, display dashes if null)
+    const goalCalories = goals.calories || 0;
+    const goalProtein = goals.protein || 0;
+    const goalCarbs = goals.carbs || 0;
+    const goalFat = goals.fat || 0;
+
     // Calorie ring
     const circumference = 2 * Math.PI * 88;
-    const percent = Math.min(totals.calories / goals.calories, 1);
+    const percent = goalCalories ? Math.min(totals.calories / goalCalories, 1) : 0;
     const offset = circumference - (percent * circumference);
 
     document.getElementById('calorieRing').style.strokeDashoffset = offset;
     document.getElementById('ringCalories').textContent = Math.round(totals.calories);
     document.getElementById('ringRemaining').textContent =
-        Math.max(0, Math.round(goals.calories - totals.calories)) + ' left';
+        goalCalories ? Math.max(0, Math.round(goalCalories - totals.calories)) + ' left' : 'Set goals';
     document.getElementById('calorieSubtitle').textContent =
-        `${Math.round(totals.calories)} / ${goals.calories} kcal`;
+        goalCalories ? `${Math.round(totals.calories)} / ${goalCalories} kcal` : 'No goal set';
 
     // Macros
     document.getElementById('proteinVal').textContent = Math.round(totals.protein) + 'g';
@@ -254,11 +337,11 @@ function updateDashboard() {
     document.getElementById('fatVal').textContent = Math.round(totals.fat) + 'g';
 
     document.getElementById('proteinBar').style.width =
-        Math.min((totals.protein / goals.protein) * 100, 100) + '%';
+        goalProtein ? Math.min((totals.protein / goalProtein) * 100, 100) + '%' : '0%';
     document.getElementById('carbsBar').style.width =
-        Math.min((totals.carbs / goals.carbs) * 100, 100) + '%';
+        goalCarbs ? Math.min((totals.carbs / goalCarbs) * 100, 100) + '%' : '0%';
     document.getElementById('fatBar').style.width =
-        Math.min((totals.fat / goals.fat) * 100, 100) + '%';
+        goalFat ? Math.min((totals.fat / goalFat) * 100, 100) + '%' : '0%';
 
     // Water
     renderWater();
@@ -266,14 +349,23 @@ function updateDashboard() {
     // Stats
     const mealCount = Object.keys(entries).length;
     const itemCount = Object.values(entries).reduce((a, b) => a + b.length, 0);
-    const bmr = calculateBMR();
-    const activityBurn = Math.round(bmr * (appData.profile.activity - 1));
-    const net = Math.round(totals.calories - bmr - activityBurn);
+    
+    let bmr = 0;
+    if (appData.profile && appData.profile.age && appData.profile.weight && appData.profile.height) {
+        bmr = NutritionCalculator.calculateBMR(
+            appData.profile.age,
+            appData.profile.gender,
+            appData.profile.height,
+            appData.profile.weight
+        );
+    }
+    const activityBurn = bmr ? Math.round(bmr * (appData.profile.activity - 1)) : 0;
+    const net = bmr ? Math.round(totals.calories - bmr - activityBurn) : 0;
 
     document.getElementById('statMeals').textContent = mealCount;
     document.getElementById('statItems').textContent = itemCount;
-    document.getElementById('statBurn').textContent = Math.round(bmr + activityBurn);
-    document.getElementById('statNet').textContent = net > 0 ? '+' + net : net;
+    document.getElementById('statBurn').textContent = bmr ? Math.round(bmr + activityBurn).toLocaleString() : '-';
+    document.getElementById('statNet').textContent = bmr ? (net > 0 ? '+' + net : net).toLocaleString() : '-';
 }
 
 function getCurrentEntries() {
@@ -301,22 +393,66 @@ function renderWater() {
     for (let i = 0; i < 8; i++) {
         const glass = document.createElement('div');
         glass.className = `water-glass ${i < count ? 'filled' : ''}`;
-        glass.textContent = i < count ? '💧' : '';
-        glass.onclick = () => setWater(i + 1);
+        
+        // Water fill with gradient
+        const waterFill = document.createElement('div');
+        waterFill.className = 'water-fill';
+        glass.appendChild(waterFill);
+        
+        // Wave surface effect
+        const waterSurface = document.createElement('div');
+        waterSurface.className = 'water-surface';
+        waterFill.appendChild(waterSurface);
+        
+        // Bubbles
+        for (let b = 0; b < 4; b++) {
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            waterFill.appendChild(bubble);
+        }
+        
+        // Glass shine effect
+        const glassShine = document.createElement('div');
+        glassShine.className = 'glass-shine';
+        glass.appendChild(glassShine);
+        
+        // Water icon
+        const waterIcon = document.createElement('div');
+        waterIcon.className = 'water-icon';
+        waterIcon.textContent = '💧';
+        glass.appendChild(waterIcon);
+        
+        // Drop animation on click
+        glass.onclick = () => {
+            if (i >= count) {
+                const drop = document.createElement('div');
+                drop.className = 'water-drop';
+                glass.appendChild(drop);
+                setTimeout(() => drop.remove(), 600);
+            }
+            setWater(i + 1);
+        };
+        
         container.appendChild(glass);
     }
 
     document.getElementById('waterCount').textContent = `${count} / 8 glasses`;
 }
 
-function addWater() {
+async function addWater() {
     const current = appData.water[appData.currentDate] || 0;
     if (current < 8) {
         appData.water[appData.currentDate] = current + 1;
-        saveData();
+        await saveData();
         renderWater();
         showToast('Water logged! 💧');
     }
+}
+
+async function setWater(count) {
+    appData.water[appData.currentDate] = count;
+    await saveData();
+    renderWater();
 }
 
 // ==================== DIARY ====================
@@ -430,7 +566,7 @@ function selectFood(name) {
     });
 }
 
-function addCustomFood() {
+async function addCustomFood() {
     const name = document.getElementById('customFoodName').value;
     const cal = parseFloat(document.getElementById('customFoodCal').value) || 0;
     const pro = parseFloat(document.getElementById('customFoodProtein').value) || 0;
@@ -443,18 +579,28 @@ function addCustomFood() {
         return;
     }
 
-    addFoodToLog({ name, calories: cal, protein: pro, carbs: carb, fat, serving });
+    const submitBtn = document.getElementById('btnSubmitCustomFood');
+    submitBtn.classList.add('btn-loading');
 
-    // Clear inputs
-    document.getElementById('customFoodName').value = '';
-    document.getElementById('customFoodCal').value = '';
-    document.getElementById('customFoodProtein').value = '';
-    document.getElementById('customFoodCarbs').value = '';
-    document.getElementById('customFoodFat').value = '';
-    document.getElementById('customFoodServing').value = '';
+    try {
+        await addFoodToLog({ name, calories: cal, protein: pro, carbs: carb, fat, serving });
+
+        // Clear inputs
+        document.getElementById('customFoodName').value = '';
+        document.getElementById('customFoodCal').value = '';
+        document.getElementById('customFoodProtein').value = '';
+        document.getElementById('customFoodCarbs').value = '';
+        document.getElementById('customFoodFat').value = '';
+        document.getElementById('customFoodServing').value = '';
+    } catch (err) {
+        showToast('Failed to save food. Please try again.');
+        console.error(err);
+    } finally {
+        submitBtn.classList.remove('btn-loading');
+    }
 }
 
-function addFoodToLog(food) {
+async function addFoodToLog(food) {
     const meal = document.getElementById('foodMeal').value;
 
     if (!appData.entries[appData.currentDate]) {
@@ -469,17 +615,17 @@ function addFoodToLog(food) {
         timestamp: new Date().toISOString()
     });
 
-    saveData();
+    await saveData();
     updateDashboard();
     renderDiary();
     closeModal('addFoodModal');
     showToast('Food added! ✅');
 }
 
-function deleteFood(meal, index) {
+async function deleteFood(meal, index) {
     if (appData.entries[appData.currentDate] && appData.entries[appData.currentDate][meal]) {
         appData.entries[appData.currentDate][meal].splice(index, 1);
-        saveData();
+        await saveData();
         updateDashboard();
         renderDiary();
         showToast('Item removed');
@@ -488,136 +634,510 @@ function deleteFood(meal, index) {
 
 // ==================== PROFILE & GOALS ====================
 
-function updateGoals() {
+async function updateGoals() {
+    // This is triggered when the user manually modifies any daily macro target
     appData.goals = {
         calories: parseInt(document.getElementById('goalCalories').value) || 2000,
         protein: parseInt(document.getElementById('goalProtein').value) || 150,
         carbs: parseInt(document.getElementById('goalCarbs').value) || 250,
         fat: parseInt(document.getElementById('goalFat').value) || 65
     };
-    saveData();
+    
+    appData.isCustomGoals = true;
+    
+    // Show the reset button
+    document.getElementById('btnResetGoals').classList.remove('hidden');
+
+    await saveData();
     updateDashboard();
     showToast('Goals updated');
 }
 
-function saveProfile() {
-    appData.profile = {
-        age: parseInt(document.getElementById('userAge').value) || 30,
-        weight: parseFloat(document.getElementById('userWeight').value) || 70,
-        height: parseInt(document.getElementById('userHeight').value) || 175,
-        gender: document.getElementById('userGender').value,
-        activity: parseFloat(document.getElementById('userActivity').value) || 1.55
-    };
-    saveData();
-}
+function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null) {
+    const targetSelect = document.getElementById('userWeeklyTarget');
+    if (!targetSelect) return;
+    targetSelect.innerHTML = '';
 
-function calculateBMR() {
-    const p = appData.profile;
-    if (p.gender === 'male') {
-        return 88.362 + (13.397 * p.weight) + (4.799 * p.height) - (5.677 * p.age);
+    const goalConfig = NutritionGoalsConfig[selectedGoal] || NutritionGoalsConfig.maintain;
+    goalConfig.targets.forEach(target => {
+        const option = document.createElement('option');
+        option.value = target.value;
+        option.textContent = target.label;
+        targetSelect.appendChild(option);
+    });
+
+    // Check if the saved/previous target value is still valid under new goal selection
+    const targetValues = goalConfig.targets.map(t => t.value);
+    const savedNum = savedTargetValue !== null ? parseFloat(savedTargetValue) : null;
+
+    if (savedNum !== null && targetValues.some(v => Math.abs(v - savedNum) < 0.001)) {
+        const exactMatch = goalConfig.targets.find(t => Math.abs(t.value - savedNum) < 0.001);
+        targetSelect.value = exactMatch.value;
+    } else {
+        targetSelect.value = goalConfig.targets[0].value;
     }
-    return 447.593 + (9.247 * p.weight) + (3.098 * p.height) - (4.330 * p.age);
 }
 
-function calculateTDEE() {
-    const bmr = calculateBMR();
-    const tdee = Math.round(bmr * appData.profile.activity);
+function handleGoalChange() {
+    const selectedGoal = document.getElementById('userGoal').value;
+    updateWeeklyTargetOptions(selectedGoal);
+    saveProfile();
+}
 
-    document.getElementById('goalCalories').value = tdee;
+async function saveProfile() {
+    const firstName = (document.getElementById('userFirstName').value || '').trim();
+    const lastName = (document.getElementById('userLastName').value || '').trim();
+    const ageInput = document.getElementById('userAge').value;
+    const weightInput = document.getElementById('userWeight').value;
+    const heightInput = document.getElementById('userHeight').value;
+    const gender = document.getElementById('userGender').value;
+    const activity = parseFloat(document.getElementById('userActivity').value) || 1.55;
+    const goal = document.getElementById('userGoal').value;
+    const weeklyTarget = document.getElementById('userWeeklyTarget').value;
 
-    // Set macros based on standard ratios
-    const protein = Math.round(appData.profile.weight * 2.2); // 1g per lb
-    const fat = Math.round(tdee * 0.25 / 9);
-    const carbs = Math.round((tdee - (protein * 4) - (fat * 9)) / 4);
+    // Validate goal and target combination
+    const goalValidation = NutritionCalculator.validateGoalCombination(goal, weeklyTarget);
+    if (!goalValidation.isValid) {
+        showToast(`Validation Error: ${goalValidation.error} ❌`);
+        return;
+    }
 
-    document.getElementById('goalProtein').value = protein;
-    document.getElementById('goalCarbs').value = carbs;
-    document.getElementById('goalFat').value = fat;
+    appData.profile = {
+        firstName: firstName,
+        lastName: lastName,
+        age: ageInput !== '' ? parseInt(ageInput) : null,
+        weight: weightInput !== '' ? parseFloat(weightInput) : null,
+        height: heightInput !== '' ? parseInt(heightInput) : null,
+        gender: gender,
+        activity: activity,
+        goal: goal,
+        weeklyTarget: weeklyTarget
+    };
 
-    updateGoals();
-    showToast(`TDEE calculated: ${tdee} kcal`);
+    // Update greeting whenever name changes
+    updateGreeting();
+
+    // If inputs are complete, validate and calculate automatically
+    if (appData.profile.age && appData.profile.weight && appData.profile.height) {
+        const validation = NutritionCalculator.validateInputs(appData.profile.age, appData.profile.height, appData.profile.weight);
+        if (validation.isValid) {
+            // Auto-calculate recommendations using service module
+            const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
+
+            // Save calculations
+            appData.recommendedGoals = {
+                calories: calculations.calories,
+                protein: calculations.protein,
+                carbs: calculations.carbs,
+                fat: calculations.fat,
+                bmr: calculations.bmr,
+                tdee: calculations.tdee
+            };
+
+            // Update UI Stats Displays
+            document.getElementById('bmrDisplay').textContent = Math.round(calculations.bmr).toLocaleString();
+            document.getElementById('tdeeDisplay').textContent = Math.round(calculations.tdee).toLocaleString();
+
+            // If goals are not customized, automatically apply the calculations to active goals
+            if (!appData.isCustomGoals) {
+                appData.goals = {
+                    calories: calculations.calories,
+                    protein: calculations.protein,
+                    carbs: calculations.carbs,
+                    fat: calculations.fat
+                };
+                
+                // Update input values in UI
+                document.getElementById('goalCalories').value = calculations.calories;
+                document.getElementById('goalProtein').value = calculations.protein;
+                document.getElementById('goalCarbs').value = calculations.carbs;
+                document.getElementById('goalFat').value = calculations.fat;
+            }
+        }
+    } else {
+        // Clear BMR / TDEE displays if inputs are incomplete
+        document.getElementById('bmrDisplay').textContent = '-';
+        document.getElementById('tdeeDisplay').textContent = '-';
+    }
+
+    // Toggle Calculate Button state
+    const calcBtn = document.getElementById('btnCalculateRecs');
+    if (appData.profile.age && appData.profile.weight && appData.profile.height) {
+        calcBtn.disabled = false;
+    } else {
+        calcBtn.disabled = true;
+    }
+
+    await saveData();
+    updateDashboard();
+}
+
+async function handleCalculateRecommendations() {
+    const btn = document.getElementById('btnCalculateRecs');
+    btn.classList.add('btn-loading');
+
+    try {
+        const age = parseInt(document.getElementById('userAge').value);
+        const weight = parseFloat(document.getElementById('userWeight').value);
+        const height = parseInt(document.getElementById('userHeight').value);
+        const gender = document.getElementById('userGender').value;
+        const activity = parseFloat(document.getElementById('userActivity').value) || 1.55;
+        const goal = document.getElementById('userGoal').value;
+        const weeklyTarget = document.getElementById('userWeeklyTarget').value;
+
+        // Validate goal and target combination
+        const goalValidation = NutritionCalculator.validateGoalCombination(goal, weeklyTarget);
+        if (!goalValidation.isValid) {
+            showToast(`Validation Error: ${goalValidation.error} ❌`);
+            return;
+        }
+
+        // Validate inputs using NutritionCalculator
+        const validation = NutritionCalculator.validateInputs(age, height, weight);
+        if (!validation.isValid) {
+            const activeError = validation.errors.age || validation.errors.height || validation.errors.weight;
+            showToast(`Validation Error: ${activeError} ❌`);
+            return;
+        }
+
+        // Save profile state
+        appData.profile = { age, weight, height, gender, activity, goal, weeklyTarget };
+
+        // Auto-calculate recommendations using service module
+        const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
+
+        // Save calculations
+        appData.recommendedGoals = {
+            calories: calculations.calories,
+            protein: calculations.protein,
+            carbs: calculations.carbs,
+            fat: calculations.fat,
+            bmr: calculations.bmr,
+            tdee: calculations.tdee
+        };
+
+        // Update UI Stats Displays
+        document.getElementById('bmrDisplay').textContent = Math.round(calculations.bmr).toLocaleString();
+        document.getElementById('tdeeDisplay').textContent = Math.round(calculations.tdee).toLocaleString();
+
+        // Update active goals with calculations
+        appData.goals = {
+            calories: calculations.calories,
+            protein: calculations.protein,
+            carbs: calculations.carbs,
+            fat: calculations.fat
+        };
+        appData.isCustomGoals = false;
+        
+        // Update input values in UI
+        document.getElementById('goalCalories').value = calculations.calories;
+        document.getElementById('goalProtein').value = calculations.protein;
+        document.getElementById('goalCarbs').value = calculations.carbs;
+        document.getElementById('goalFat').value = calculations.fat;
+
+        // Hide reset button
+        document.getElementById('btnResetGoals').classList.add('hidden');
+
+        await saveData();
+        updateDashboard();
+        showToast('Nutrition recommendations calculated! 📊');
+    } catch (err) {
+        showToast('Calculation failed. Please check inputs.');
+        console.error(err);
+    } finally {
+        btn.classList.remove('btn-loading');
+    }
+}
+
+async function resetToGoalsRecommendation() {
+    if (!appData.recommendedGoals || !appData.recommendedGoals.calories) {
+        // Fallback calculation if recommendedGoals is missing
+        const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
+        appData.recommendedGoals = calculations;
+    }
+
+    // Restore active goals from recommendations
+    appData.goals = {
+        calories: appData.recommendedGoals.calories,
+        protein: appData.recommendedGoals.protein,
+        carbs: appData.recommendedGoals.carbs,
+        fat: appData.recommendedGoals.fat
+    };
+
+    appData.isCustomGoals = false;
+
+    // Update inputs in UI
+    document.getElementById('goalCalories').value = appData.goals.calories;
+    document.getElementById('goalProtein').value = appData.goals.protein;
+    document.getElementById('goalCarbs').value = appData.goals.carbs;
+    document.getElementById('goalFat').value = appData.goals.fat;
+
+    // Hide the reset button
+    document.getElementById('btnResetGoals').classList.add('hidden');
+
+    await saveData();
+    updateDashboard();
+    showToast('Goals reset to recommended values 🟢');
 }
 
 // ==================== WEIGHT & CHARTS ====================
 
-function logWeight() {
+async function logWeight() {
     const weight = parseFloat(document.getElementById('weightInput').value);
     if (!weight || weight <= 0) {
         showToast('Please enter a valid weight');
         return;
     }
 
-    appData.weights.push({
-        date: appData.currentDate,
-        weight: weight,
-        timestamp: new Date().toISOString()
-    });
+    const btn = document.getElementById('btnLogWeight');
+    btn.classList.add('btn-loading');
 
-    // Sort by date
-    appData.weights.sort((a, b) => new Date(a.date) - new Date(b.date));
+    try {
+        appData.weights.push({
+            date: appData.currentDate,
+            weight: weight,
+            timestamp: new Date().toISOString()
+        });
 
-    // Update profile weight
-    appData.profile.weight = weight;
-    document.getElementById('userWeight').value = weight;
+        // Sort by date
+        appData.weights.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    saveData();
-    document.getElementById('weightInput').value = '';
-    initCharts();
-    showToast('Weight logged! 📉');
+        // Update profile weight
+        appData.profile.weight = weight;
+        document.getElementById('userWeight').value = weight;
+
+        await saveData();
+        document.getElementById('weightInput').value = '';
+        initCharts();
+        showToast('Weight logged! 📉');
+    } catch (err) {
+        showToast('Failed to log weight. Please try again.');
+        console.error(err);
+    } finally {
+        btn.classList.remove('btn-loading');
+    }
 }
 
 // ==================== DATA EXPORT/IMPORT ====================
 
-function exportData() {
-    const dataStr = JSON.stringify(appData, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nutritrack_backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Data exported! 💾');
-}
+function exportReport() {
+    const btn = document.getElementById('btnExportReport');
+    btn.classList.add('btn-loading');
 
-function importData(input) {
-    const file = input.files[0];
-    if (!file) return;
+    try {
+        const profile = appData.profile || {};
+        const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
+        const goals = appData.goals || {};
+        const recommended = appData.recommendedGoals || {};
+        const weights = appData.weights || [];
+        const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        try {
-            const data = JSON.parse(e.target.result);
-            if (data.entries && data.goals) {
-                appData = data;
-                saveData();
-                showToast('Data imported successfully! ✅');
-                // Reload UI
-                checkAuthStatus();
-            } else {
-                throw new Error('Invalid format');
-            }
-        } catch (err) {
-            showToast('Invalid file format ❌');
+        // Gather last 7 days of diary data
+        const last7Days = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0];
+            const dayEntries = appData.entries[dateStr] || {};
+            const totals = calculateTotals(dayEntries);
+            last7Days.push({
+                date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+                calories: Math.round(totals.calories),
+                protein: Math.round(totals.protein),
+                carbs: Math.round(totals.carbs),
+                fat: Math.round(totals.fat),
+                water: appData.water[dateStr] || 0
+            });
         }
-    };
-    reader.readAsText(file);
-    input.value = '';
+
+        // Build weight history rows
+        const weightRows = weights.slice(-10).map(w => {
+            const d = new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            return `<tr><td>${d}</td><td>${w.weight} kg</td></tr>`;
+        }).join('');
+
+        // Build diary rows
+        const diaryRows = last7Days.map(d => `
+            <tr>
+                <td>${d.date}</td>
+                <td>${d.calories}</td>
+                <td>${d.protein}g</td>
+                <td>${d.carbs}g</td>
+                <td>${d.fat}g</td>
+                <td>${d.water}/8 🥤</td>
+            </tr>
+        `).join('');
+
+        // Calculate 7-day averages
+        const avg = {
+            calories: Math.round(last7Days.reduce((a, d) => a + d.calories, 0) / 7),
+            protein: Math.round(last7Days.reduce((a, d) => a + d.protein, 0) / 7),
+            carbs: Math.round(last7Days.reduce((a, d) => a + d.carbs, 0) / 7),
+            fat: Math.round(last7Days.reduce((a, d) => a + d.fat, 0) / 7)
+        };
+
+        const goalConfig = NutritionGoalsConfig[profile.goal] || NutritionGoalsConfig.maintain;
+
+        const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriTrack Report — ${today}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #fff; color: #1a1a1a; padding: 40px; max-width: 800px; margin: 0 auto;
+            line-height: 1.6;
+        }
+        .header { text-align: center; margin-bottom: 32px; border-bottom: 3px solid #00C853; padding-bottom: 24px; }
+        .header h1 { font-size: 28px; font-weight: 700; color: #1a1a1a; }
+        .header p { color: #666; font-size: 14px; margin-top: 4px; }
+        .section { margin-bottom: 28px; }
+        .section h2 { font-size: 18px; font-weight: 600; color: #00C853; margin-bottom: 12px;
+            border-bottom: 1px solid #e0e0e0; padding-bottom: 6px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stat-card { background: #f7f7f7; border-radius: 10px; padding: 16px; text-align: center; }
+        .stat-card .label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-card .value { font-size: 24px; font-weight: 700; color: #1a1a1a; margin-top: 4px; }
+        .stat-card .unit { font-size: 12px; color: #888; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background: #00C853; color: #fff; padding: 10px 12px; text-align: left; font-weight: 600; }
+        td { padding: 10px 12px; border-bottom: 1px solid #eee; }
+        tr:nth-child(even) td { background: #f9f9f9; }
+        .avg-row td { font-weight: 700; background: #e8f5e9 !important; }
+        .profile-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .profile-item { font-size: 13px; }
+        .profile-item span { font-weight: 600; }
+        .footer { text-align: center; margin-top: 32px; padding-top: 16px;
+            border-top: 1px solid #eee; color: #aaa; font-size: 11px; }
+        .print-btn { display: block; margin: 0 auto 24px; background: #00C853; color: #fff;
+            border: none; padding: 12px 32px; border-radius: 8px; font-size: 15px;
+            font-weight: 600; cursor: pointer; }
+        .print-btn:hover { background: #00b84a; }
+        @media print {
+            .print-btn { display: none !important; }
+            body { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <button class="print-btn" onclick="window.print()">📄 Save as PDF / Print</button>
+
+    <div class="header">
+        <h1>NutriTrack Report</h1>
+        <p>${fullName ? fullName + ' — ' : ''}Generated on ${today}</p>
+    </div>
+
+    <div class="section">
+        <h2>👤 Profile</h2>
+        <div class="profile-grid">
+            <div class="profile-item">Name: <span>${fullName || '-'}</span></div>
+            <div class="profile-item">Age: <span>${profile.age || '-'}</span></div>
+            <div class="profile-item">Weight: <span>${profile.weight ? profile.weight + ' kg' : '-'}</span></div>
+            <div class="profile-item">Height: <span>${profile.height ? profile.height + ' cm' : '-'}</span></div>
+            <div class="profile-item">Gender: <span>${profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : '-'}</span></div>
+            <div class="profile-item">Goal: <span>${goalConfig.label}</span></div>
+            <div class="profile-item">Activity: <span>${profile.activity || '-'}</span></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>🎯 Daily Goals & Stats</h2>
+        <div class="grid">
+            <div class="stat-card">
+                <div class="label">BMR</div>
+                <div class="value">${recommended.bmr || '-'}<span class="unit"> kcal</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="label">TDEE</div>
+                <div class="value">${recommended.tdee || '-'}<span class="unit"> kcal</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Calorie Target</div>
+                <div class="value">${goals.calories || '-'}<span class="unit"> kcal</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Protein Target</div>
+                <div class="value">${goals.protein || '-'}<span class="unit"> g</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>📊 Last 7 Days — Nutrition Log</h2>
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Water</th></tr>
+            </thead>
+            <tbody>
+                ${diaryRows}
+                <tr class="avg-row">
+                    <td>7-Day Avg</td>
+                    <td>${avg.calories}</td>
+                    <td>${avg.protein}g</td>
+                    <td>${avg.carbs}g</td>
+                    <td>${avg.fat}g</td>
+                    <td>—</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    ${weights.length > 0 ? `
+    <div class="section">
+        <h2>⚖️ Weight History (Last 10)</h2>
+        <table>
+            <thead><tr><th>Date</th><th>Weight</th></tr></thead>
+            <tbody>${weightRows}</tbody>
+        </table>
+    </div>` : ''}
+
+    <div class="footer">
+        <p>NutriTrack — Free Macro & Calorie Tracker</p>
+        <p>This report was auto-generated. Data accuracy depends on user input.</p>
+    </div>
+</body>
+</html>`;
+
+        const reportWindow = window.open('', '_blank');
+        reportWindow.document.write(html);
+        reportWindow.document.close();
+        showToast('Report generated! 📄');
+    } catch (err) {
+        showToast('Failed to generate report.');
+        console.error(err);
+    } finally {
+        btn.classList.remove('btn-loading');
+    }
 }
 
-function clearAllData() {
+async function clearAllData() {
     if (confirm('Are you sure? This will delete ALL your data permanently.')) {
-        appData = {
-            goals: { calories: 2000, protein: 150, carbs: 250, fat: 65 },
-            profile: { age: 30, weight: 70, height: 175, gender: 'male', activity: 1.55 },
-            entries: {},
-            weights: [],
-            water: {},
-            currentDate: new Date().toISOString().split('T')[0]
-        };
-        saveData();
-        showToast('All data cleared');
-        checkAuthStatus();
+        const btn = document.getElementById('btnClearData');
+        btn.classList.add('btn-loading');
+
+        try {
+            appData = {
+                goals: { calories: null, protein: null, carbs: null, fat: null },
+                profile: { firstName: '', lastName: '', age: null, weight: null, height: null, gender: 'male', activity: 1.55, goal: 'maintain', weeklyTarget: '0' },
+                recommendedGoals: { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 },
+                isCustomGoals: false,
+                entries: {},
+                weights: [],
+                water: {},
+                currentDate: new Date().toISOString().split('T')[0]
+            };
+            await saveData();
+            showToast('All data cleared');
+            checkAuthStatus();
+        } catch (err) {
+            showToast('Failed to clear data. Try again.');
+            console.error(err);
+        } finally {
+            btn.classList.remove('btn-loading');
+        }
     }
 }
 
@@ -636,6 +1156,22 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
         if (e.target === modal) modal.classList.remove('active');
     });
 });
+
+function togglePasswordVisibility() {
+    const passwordInput = document.getElementById('authPassword');
+    const eyeIcon = document.querySelector('.icon-eye');
+    const eyeOffIcon = document.querySelector('.icon-eye-off');
+    
+    if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        eyeIcon.classList.add('hidden');
+        eyeOffIcon.classList.remove('hidden');
+    } else {
+        passwordInput.type = 'password';
+        eyeIcon.classList.remove('hidden');
+        eyeOffIcon.classList.add('hidden');
+    }
+}
 
 // Initialize
 init();

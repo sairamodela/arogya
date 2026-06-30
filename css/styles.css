@@ -513,6 +513,16 @@ body {
     color: var(--uber-gray);
 }
 
+/* Prevent browser autofill from turning input background white or yellow */
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:focus,
+.form-input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px var(--uber-surface) inset !important;
+    -webkit-text-fill-color: var(--uber-white) !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
 .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -594,73 +604,218 @@ body {
 
 .water-glasses {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     flex-wrap: wrap;
     flex: 1;
 }
 
 .water-glass {
-    width: 40px;
-    height: 50px;
+    width: 44px;
+    height: 56px;
     border: 2px solid var(--uber-border);
-    border-radius: 4px 4px 12px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    border-radius: 6px 6px 14px 14px;
     cursor: pointer;
-    transition: all 0.2s;
-    font-size: 18px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     overflow: hidden;
+    background: var(--uber-surface);
 }
 
-.water-glass.filled {
-    background: var(--uber-green);
+.water-glass:hover {
     border-color: var(--uber-green);
-    color: var(--uber-black);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(6, 193, 103, 0.2);
 }
 
-.water-glass.filled::after {
-    content: '';
+.water-glass .water-fill {
     position: absolute;
     bottom: 0;
     left: 0;
     right: 0;
-    height: 100%;
-    background: rgba(255, 255, 255, 0.1);
-    animation: wave 2s ease-in-out infinite;
+    height: 0%;
+    background: linear-gradient(180deg, #0ee47a 0%, #06C167 50%, #05a857 100%);
+    transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
 }
 
-@keyframes wave {
+.water-glass.filled .water-fill {
+    height: 85%;
+}
 
-    0%,
-    100% {
-        transform: translateY(0);
+.water-glass .water-surface {
+    position: absolute;
+    top: 0;
+    left: -50%;
+    width: 200%;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    animation: wave-surface 2s ease-in-out infinite;
+}
+
+.water-glass .water-surface::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    animation: wave-surface 2s ease-in-out infinite reverse;
+}
+
+@keyframes wave-surface {
+    0%, 100% {
+        transform: translateX(0) translateY(0);
     }
-
+    25% {
+        transform: translateX(10%) translateY(-2px);
+    }
     50% {
-        transform: translateY(-3px);
+        transform: translateX(0) translateY(0);
+    }
+    75% {
+        transform: translateX(-10%) translateY(-2px);
+    }
+}
+
+.water-glass .bubble {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    animation: bubble-rise 2s ease-in-out infinite;
+}
+
+.water-glass .bubble:nth-child(1) {
+    width: 6px;
+    height: 6px;
+    left: 20%;
+    bottom: 10%;
+    animation-delay: 0s;
+}
+
+.water-glass .bubble:nth-child(2) {
+    width: 4px;
+    height: 4px;
+    left: 50%;
+    bottom: 20%;
+    animation-delay: 0.5s;
+}
+
+.water-glass .bubble:nth-child(3) {
+    width: 5px;
+    height: 5px;
+    left: 70%;
+    bottom: 15%;
+    animation-delay: 1s;
+}
+
+.water-glass .bubble:nth-child(4) {
+    width: 3px;
+    height: 3px;
+    left: 35%;
+    bottom: 25%;
+    animation-delay: 1.5s;
+}
+
+@keyframes bubble-rise {
+    0% {
+        transform: translateY(0) scale(1);
+        opacity: 0.8;
+    }
+    50% {
+        transform: translateY(-20px) scale(1.1);
+        opacity: 0.6;
+    }
+    100% {
+        transform: translateY(-40px) scale(0.8);
+        opacity: 0;
+    }
+}
+
+.water-glass .glass-shine {
+    position: absolute;
+    top: 8px;
+    left: 6px;
+    width: 8px;
+    height: 20px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 100%);
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+.water-glass .water-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 20px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 10;
+}
+
+.water-glass.filled .water-icon {
+    opacity: 1;
+}
+
+.water-glass .water-drop {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 8px;
+    height: 12px;
+    background: linear-gradient(180deg, #0ee47a 0%, #06C167 100%);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    opacity: 0;
+    animation: drop-fall 0.6s ease-in forwards;
+    z-index: 5;
+}
+
+@keyframes drop-fall {
+    0% {
+        top: -10px;
+        opacity: 1;
+    }
+    60% {
+        top: 30px;
+        opacity: 1;
+    }
+    100% {
+        top: 45px;
+        opacity: 0;
     }
 }
 
 .water-btn {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     border: 2px solid var(--uber-green);
     background: transparent;
     color: var(--uber-green);
-    font-size: 24px;
+    font-size: 28px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 2px 8px rgba(6, 193, 103, 0.1);
+}
+
+.water-btn:hover {
+    background: rgba(6, 193, 103, 0.1);
+    transform: scale(1.05);
+    box-shadow: 0 4px 16px rgba(6, 193, 103, 0.3);
 }
 
 .water-btn:active {
     background: var(--uber-green);
     color: var(--uber-black);
+    transform: scale(0.95);
 }
 
 /* Weight Chart */
@@ -1095,4 +1250,81 @@ body {
 .hidden {
     display: none !important;
 }
+
+/* Password Visibility Toggle */
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-input-wrapper .form-input {
+    padding-right: 48px; /* Leave space for toggle button */
+}
+
+.btn-toggle-password {
+    position: absolute;
+    right: 14px;
+    background: none;
+    border: none;
+    color: var(--uber-gray);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s;
+    user-select: none;
+}
+
+.btn-toggle-password:hover {
+    color: var(--uber-white);
+}
+
+/* Button Loading Spinner Overlay */
+.btn-loading {
+    position: relative !important;
+    color: transparent !important;
+    pointer-events: none !important;
+}
+
+.btn-loading::after {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    top: 50%;
+    left: 50%;
+    margin-top: -10px;
+    margin-left: -10px;
+    border: 3px solid rgba(0, 0, 0, 0.15);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: btn-spin 1s infinite linear;
+}
+
+/* Loader colors for outline and secondary buttons */
+.btn-secondary.btn-loading::after,
+.btn-outline.btn-loading::after {
+    border: 3px solid rgba(255, 255, 255, 0.15);
+    border-top-color: var(--uber-green);
+}
+
+@keyframes btn-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+button:disabled,
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-outline:disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+}
+
+
 
