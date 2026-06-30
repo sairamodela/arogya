@@ -6,3 +6,4 @@
 
 const SUPABASE_URL = "https://wyuuvqkadxjalxgciiae.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_ZZRuBdSLoEPNMnjXfL7Xsg_E9B03QeN";
+
