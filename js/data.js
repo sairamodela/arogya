@@ -1,0 +1,22 @@
+const defaultFoods = [
+    { name: "Chicken Breast (100g)", calories: 165, protein: 31, carbs: 0, fat: 3.6, serving: "100g" },
+    { name: "White Rice (1 cup)", calories: 242, protein: 4.4, carbs: 53, fat: 0.4, serving: "1 cup" },
+    { name: "Egg (Large)", calories: 72, protein: 6.3, carbs: 0.4, fat: 4.8, serving: "1 large" },
+    { name: "Oats (1 cup cooked)", calories: 166, protein: 5.9, carbs: 28, fat: 3.6, serving: "1 cup" },
+    { name: "Banana (Medium)", calories: 105, protein: 1.3, carbs: 27, fat: 0.4, serving: "1 medium" },
+    { name: "Salmon (100g)", calories: 208, protein: 20, carbs: 0, fat: 13, serving: "100g" },
+    { name: "Broccoli (1 cup)", calories: 55, protein: 3.7, carbs: 11, fat: 0.6, serving: "1 cup" },
+    { name: "Greek Yogurt (1 cup)", calories: 100, protein: 17, carbs: 6, fat: 0.7, serving: "1 cup" },
+    { name: "Almonds (28g)", calories: 164, protein: 6, carbs: 6, fat: 14, serving: "1 oz" },
+    { name: "Apple (Medium)", calories: 95, protein: 0.5, carbs: 25, fat: 0.3, serving: "1 medium" },
+    { name: "Brown Bread (1 slice)", calories: 75, protein: 3, carbs: 13, fat: 1, serving: "1 slice" },
+    { name: "Milk (1 cup)", calories: 103, protein: 8, carbs: 12, fat: 2.4, serving: "1 cup" },
+    { name: "Avocado (Half)", calories: 160, protein: 2, carbs: 9, fat: 15, serving: "1/2 fruit" },
+    { name: "Pasta (1 cup cooked)", calories: 220, protein: 8, carbs: 43, fat: 1.3, serving: "1 cup" },
+    { name: "Ground Beef (100g)", calories: 250, protein: 26, carbs: 0, fat: 15, serving: "100g" },
+    { name: "Sweet Potato (Medium)", calories: 112, protein: 2, carbs: 26, fat: 0.1, serving: "1 medium" },
+    { name: "Tuna (100g)", calories: 132, protein: 28, carbs: 0, fat: 1, serving: "100g" },
+    { name: "Cheese (28g)", calories: 110, protein: 7, carbs: 1, fat: 9, serving: "1 oz" },
+    { name: "Protein Shake", calories: 120, protein: 24, carbs: 3, fat: 1, serving: "1 scoop" },
+    { name: "Olive Oil (1 tbsp)", calories: 119, protein: 0, carbs: 0, fat: 13.5, serving: "1 tbsp" }
+];

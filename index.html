@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NutriTrack - Free Macro & Calorie Tracker</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- AUTHENTICATION PAGE -->
+    <div class="auth-container" id="authPage">
+        <div class="auth-card">
+            <div class="auth-logo">
+                <div class="auth-logo-text">NutriTrack</div>
+                <div class="auth-logo-sub">Free Macro & Calorie Tracker</div>
+            </div>
+            
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Login</button>
+                <button class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Register</button>
+            </div>
+            
+            <div class="auth-error" id="authError"></div>
+            
+            <form id="authForm" onsubmit="handleAuthSubmit(event)">
+                <div class="form-group">
+                    <label class="form-label">Email Address</label>
+                    <input type="email" class="form-input" id="authEmail" required placeholder="name@example.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" class="form-input" id="authPassword" required placeholder="••••••••" minlength="6">
+                </div>
+                <button type="submit" class="btn-primary" id="authSubmitBtn">Sign In</button>
+            </form>
+            
+            <div class="auth-footer" id="authFooterText">
+                Running in Local Mock Mode. Add Supabase keys in config.js to sync to cloud database.
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content (hidden by default until logged in) -->
+    <div class="main-content hidden" id="mainContent">
+
+        <!-- DASHBOARD PAGE -->
+        <div class="page active" id="page-dashboard">
+            <div class="header">
+                <div class="header-title">Today</div>
+                <div class="header-sub" id="currentDate">Monday, Jan 15</div>
+            </div>
+
+            <div class="date-strip" id="dateStrip"></div>
+
+            <!-- Calorie Ring -->
+            <div class="card">
+                <div class="card-title">
+                    Calories
+                    <span class="subtitle" id="calorieSubtitle">0 / 2000 kcal</span>
+                </div>
+                <div class="calorie-ring-container">
+                    <div class="ring-wrapper">
+                        <svg class="ring-svg" width="200" height="200" viewBox="0 0 200 200">
+                            <circle class="ring-bg" cx="100" cy="100" r="88" />
+                            <circle class="ring-progress" id="calorieRing" cx="100" cy="100" r="88"
+                                stroke-dasharray="552.9" stroke-dashoffset="552.9" />
+                        </svg>
+                        <div class="ring-inner">
+                            <div class="ring-calories" id="ringCalories">0</div>
+                            <div class="ring-label">consumed</div>
+                            <div class="ring-remaining" id="ringRemaining">2000 left</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="macro-grid">
+                    <div class="macro-item macro-protein">
+                        <div class="macro-icon">🥩</div>
+                        <div class="macro-value" id="proteinVal">0g</div>
+                        <div class="macro-label">Protein</div>
+                        <div class="macro-bar">
+                            <div class="macro-bar-fill" id="proteinBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="macro-item macro-carbs">
+                        <div class="macro-icon">🍞</div>
+                        <div class="macro-value" id="carbsVal">0g</div>
+                        <div class="macro-label">Carbs</div>
+                        <div class="macro-bar">
+                            <div class="macro-bar-fill" id="carbsBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="macro-item macro-fat">
+                        <div class="macro-icon">🥑</div>
+                        <div class="macro-value" id="fatVal">0g</div>
+                        <div class="macro-label">Fat</div>
+                        <div class="macro-bar">
+                            <div class="macro-bar-fill" id="fatBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Water Tracker -->
+            <div class="card">
+                <div class="card-title">
+                    Water
+                    <span class="subtitle" id="waterCount">0 / 8 glasses</span>
+                </div>
+                <div class="water-tracker">
+                    <div class="water-glasses" id="waterGlasses"></div>
+                    <button class="water-btn" onclick="addWater()">+</button>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="card">
+                <div class="card-title">Today's Summary</div>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value" id="statMeals">0</div>
+                        <div class="stat-label">Meals</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="statItems">0</div>
+                        <div class="stat-label">Items</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="statBurn">0</div>
+                        <div class="stat-label">Burned (est)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="statNet">0</div>
+                        <div class="stat-label">Net Cals</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DIARY PAGE -->
+        <div class="page" id="page-diary">
+            <div class="header">
+                <div class="header-title">Diary</div>
+                <div class="header-sub" id="diaryDate">Today's meals</div>
+            </div>
+
+            <div class="quick-chips">
+                <div class="chip" onclick="openAddFood('breakfast')">+ Breakfast</div>
+                <div class="chip" onclick="openAddFood('lunch')">+ Lunch</div>
+                <div class="chip" onclick="openAddFood('dinner')">+ Dinner</div>
+                <div class="chip" onclick="openAddFood('snack')">+ Snack</div>
+            </div>
+
+            <div id="mealSections"></div>
+
+            <div class="empty-state" id="emptyDiary" style="display: none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <h3>No meals logged yet</h3>
+                <p>Tap the + button to add your first meal</p>
+            </div>
+        </div>
+
+        <!-- PROGRESS PAGE -->
+        <div class="page" id="page-progress">
+            <div class="header">
+                <div class="header-title">Progress</div>
+                <div class="header-sub">Track your journey</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Weight Trend</div>
+                <div class="chart-container">
+                    <canvas id="weightChart"></canvas>
+                </div>
+                <div class="weight-input-group">
+                    <input type="number" class="form-input" id="weightInput" placeholder="Enter weight (kg)" step="0.1">
+                    <button class="btn-primary" onclick="logWeight()"
+                        style="margin-top: 0; width: auto; padding: 14px 24px;">Log</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Weekly Overview</div>
+                <div class="chart-container">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Macro Balance (7 days)</div>
+                <div class="chart-container">
+                    <canvas id="macroChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROFILE PAGE -->
+        <div class="page" id="page-profile">
+            <div class="header">
+                <div class="header-title">Profile</div>
+                <div class="header-sub">Your settings & goals</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Account</div>
+                <div style="font-size: 14px; margin-bottom: 16px; color: var(--uber-gray);" id="profileEmailDisplay">Logged in as: -</div>
+                <button class="btn-outline" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Daily Goals</div>
+                <div class="form-group">
+                    <label class="form-label">Calories (kcal)</label>
+                    <input type="number" class="form-input" id="goalCalories" value="2000" onchange="updateGoals()">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Protein (g)</label>
+                        <input type="number" class="form-input" id="goalProtein" value="150" onchange="updateGoals()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Carbs (g)</label>
+                        <input type="number" class="form-input" id="goalCarbs" value="250" onchange="updateGoals()">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Fat (g)</label>
+                    <input type="number" class="form-input" id="goalFat" value="65" onchange="updateGoals()">
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Personal Info</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Age</label>
+                        <input type="number" class="form-input" id="userAge" value="30" onchange="saveProfile()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Weight (kg)</label>
+                        <input type="number" class="form-input" id="userWeight" value="70" step="0.1"
+                            onchange="saveProfile()">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Height (cm)</label>
+                        <input type="number" class="form-input" id="userHeight" value="175" onchange="saveProfile()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Gender</label>
+                        <select class="form-select" id="userGender" onchange="saveProfile()">
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Activity Level</label>
+                    <select class="form-select" id="userActivity" onchange="saveProfile()">
+                        <option value="1.2">Sedentary</option>
+                        <option value="1.375">Lightly Active</option>
+                        <option value="1.55" selected>Moderately Active</option>
+                        <option value="1.725">Very Active</option>
+                        <option value="1.9">Extra Active</option>
+                    </select>
+                </div>
+                <button class="btn-secondary" onclick="calculateTDEE()">Calculate TDEE</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Data</div>
+                <button class="btn-outline" onclick="exportData()">Export Data (JSON)</button>
+                <button class="btn-outline" onclick="document.getElementById('fileInput').click()">Import Data</button>
+                <input type="file" id="fileInput" accept=".json" onchange="importData(this)">
+                <button class="btn-secondary" onclick="clearAllData()"
+                    style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 12px;">Clear All
+                    Data</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">About</div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-title">NutriTrack</div>
+                        <div class="setting-desc">Version 1.0 • 100% Free • No Ads</div>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-info">
+                        <div class="setting-title">Data Storage</div>
+                        <div class="setting-desc">All data is stored locally on your device</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Action Button -->
+    <button class="fab hidden" onclick="openAddFood()" id="fabBtn">+</button>
+
+    <!-- Add Food Modal -->
+    <div class="modal-overlay" id="addFoodModal">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <div class="modal-title">Add Food</div>
+                <button class="modal-close" onclick="closeModal('addFoodModal')">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Meal</label>
+                <select class="form-select" id="foodMeal">
+                    <option value="breakfast">Breakfast</option>
+                    <option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option>
+                    <option value="snack">Snack</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Search Food</label>
+                <input type="text" class="form-input" id="foodSearch" placeholder="e.g., chicken breast, apple, rice..."
+                    oninput="searchFoods()">
+            </div>
+
+            <div class="search-results" id="searchResults"></div>
+
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--uber-border);">
+                <div class="form-group">
+                    <label class="form-label">Or Add Custom Food</label>
+                    <input type="text" class="form-input" id="customFoodName" placeholder="Food name">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Calories</label>
+                        <input type="number" class="form-input" id="customFoodCal" placeholder="kcal">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Protein (g)</label>
+                        <input type="number" class="form-input" id="customFoodProtein" placeholder="g">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Carbs (g)</label>
+                        <input type="number" class="form-input" id="customFoodCarbs" placeholder="g">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Fat (g)</label>
+                        <input type="number" class="form-input" id="customFoodFat" placeholder="g">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Serving Size</label>
+                    <input type="text" class="form-input" id="customFoodServing"
+                        placeholder="e.g., 100g, 1 cup, 1 piece">
+                </div>
+                <button class="btn-primary" onclick="addCustomFood()">Add Custom Food</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation (hidden by default until logged in) -->
+    <nav class="nav-bar hidden" id="navBar">
+        <button class="nav-item active" onclick="switchPage('dashboard')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            Home
+        </button>
+        <button class="nav-item" onclick="switchPage('diary')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+                <polyline points="10 9 9 9 8 9" />
+            </svg>
+            Diary
+        </button>
+        <button class="nav-item" onclick="switchPage('progress')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+            Progress
+        </button>
+        <button class="nav-item" onclick="switchPage('profile')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+            </svg>
+            Profile
+        </button>
+    </nav>
+
+    <!-- Dependencies and scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
