@@ -39,6 +39,7 @@ function switchAuthTab(mode) {
     const errorDiv = document.getElementById('authError');
     
     errorDiv.style.display = 'none';
+    document.getElementById('authPassword').value = ''; // Security: clear password field
     
     if (mode === 'login') {
         tabLogin.classList.add('active');
@@ -63,11 +64,14 @@ async function handleAuthSubmit(event) {
         if (currentAuthMode === 'login') {
             await signInUser(email, password);
             showToast('Logged in! 👋');
+            checkAuthStatus();
         } else {
             await signUpUser(email, password);
-            showToast('Registered & logged in! 🎉');
+            showToast('Account created! Please sign in. 🎉');
+            switchAuthTab('login');
+            // Populate email back in case switchAuthTab cleared inputs, but switchAuthTab only clears password!
+            document.getElementById('authEmail').value = email;
         }
-        checkAuthStatus();
     } catch (err) {
         errorDiv.textContent = err.message;
         errorDiv.style.display = 'block';

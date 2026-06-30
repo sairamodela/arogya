@@ -39,10 +39,7 @@ async function signUpUser(email, password) {
         
         const user = data.user;
         if (user) {
-            const sessionUser = { id: user.id, email: user.email, isMock: false };
-            localStorage.setItem('nutritrack_session', JSON.stringify(sessionUser));
-            currentUser = sessionUser;
-            return sessionUser;
+            return { id: user.id, email: user.email, isMock: false };
         } else {
             throw new Error("Registration successful! Please check your email for a confirmation link.");
         }
@@ -55,10 +52,7 @@ async function signUpUser(email, password) {
         users[email] = password;
         localStorage.setItem('nutritrack_mock_users', JSON.stringify(users));
         
-        const sessionUser = { id: email, email: email, isMock: true };
-        localStorage.setItem('nutritrack_session', JSON.stringify(sessionUser));
-        currentUser = sessionUser;
-        return sessionUser;
+        return { id: email, email: email, isMock: true };
     }
 }
 
