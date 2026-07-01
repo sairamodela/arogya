@@ -106,6 +106,79 @@ const NutritionCalculator = {
         };
     },
 
+    // Pure function for calculating water goal in mL
+    calculateWaterGoalMl(weightKg, activityLevel) {
+        const baseGoal = (parseFloat(weightKg) || 0) * 35;
+        
+        let activityBonus = 0;
+        const act = parseFloat(activityLevel) || 1.2;
+        if (act <= 1.2) {
+            activityBonus = 0;
+        } else if (act <= 1.375) {
+            activityBonus = 250;
+        } else if (act <= 1.55) {
+            activityBonus = 500;
+        } else if (act <= 1.725) {
+            activityBonus = 750;
+        } else {
+            activityBonus = 1000;
+        }
+        
+        return baseGoal + activityBonus;
+    },
+
+    calculateStepLength(heightCm, gender) {
+        const factor = (gender === 'female') ? 0.413 : 0.415;
+        return (parseFloat(heightCm) * factor) / 100; // in meters
+    },
+
+    calculateWalkingSpeed(pace) {
+        switch (pace) {
+            case 'slow': return 3.0;
+            case 'brisk': return 6.0;
+            case 'fast': return 7.0;
+            case 'normal':
+            default:
+                return 5.0;
+        }
+    },
+
+    calculateWalkingMET(pace) {
+        switch (pace) {
+            case 'slow': return 2.5;
+            case 'brisk': return 4.8;
+            case 'fast': return 5.5;
+            case 'normal':
+            default:
+                return 3.5;
+        }
+    },
+
+    calculateStepsStats(steps, pace, heightCm, weightKg, gender) {
+        if (!heightCm || !weightKg || !gender) {
+            return {
+                isProfileComplete: false,
+                distance: 0,
+                calories: 0
+            };
+        }
+
+        const stepLengthM = this.calculateStepLength(parseFloat(heightCm), gender);
+        const distanceKm = (steps * stepLengthM) / 1000;
+        
+        const speedKmh = this.calculateWalkingSpeed(pace);
+        const timeHours = distanceKm / speedKmh;
+        
+        const met = this.calculateWalkingMET(pace);
+        const caloriesBurned = met * parseFloat(weightKg) * timeHours;
+
+        return {
+            isProfileComplete: true,
+            distance: parseFloat(distanceKm.toFixed(2)),
+            calories: Math.round(caloriesBurned)
+        };
+    },
+
     // Full orchestration function
     calculateRecommendedGoals(profile) {
         const { age, gender, height, weight, activity, goal, weeklyTarget } = profile;

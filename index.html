@@ -69,12 +69,23 @@
 
     <!-- Main Content (hidden by default until logged in) -->
     <div class="main-content hidden" id="mainContent">
+        <!-- Dashboard Loader -->
+        <div class="dashboard-loader" id="dashboardLoader">
+            <div class="spinner"></div>
+        </div>
 
         <!-- DASHBOARD PAGE -->
         <div class="page active" id="page-dashboard">
             <div class="header">
                 <div class="header-title" id="dashboardGreeting">Today</div>
                 <div class="header-sub" id="currentDate">Monday, Jan 15</div>
+                <button class="header-icon-btn" onclick="openExportModal()" title="Export Report">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </button>
             </div>
 
             <div class="date-strip" id="dateStrip"></div>
@@ -129,14 +140,54 @@
             </div>
 
             <!-- Water Tracker -->
-            <div class="card">
-                <div class="card-title">
-                    Water
-                    <span class="subtitle" id="waterCount">0 / 8 glasses</span>
+            <div class="card" id="waterTrackerCard">
+                <div class="card-title">Water</div>
+                
+                <div class="water-progress-section">
+                    <div class="water-large-text">
+                        <span class="water-current-intake" id="waterCurrentIntake">0.0 L</span>
+                        <span class="water-separator"> / </span>
+                        <span class="water-goal-total" id="waterGoalTotal">2.5 L</span>
+                    </div>
+                    <div class="water-remaining-text" id="waterRemainingText">2.5 L Remaining</div>
                 </div>
-                <div class="water-tracker">
-                    <div class="water-glasses" id="waterGlasses"></div>
-                    <button class="water-btn" onclick="addWater()">+</button>
+
+                <div class="water-progress-bar-row">
+                    <div class="water-progress-bar-track">
+                        <div class="water-progress-bar-fill" id="waterProgressBarFill">
+                            <div class="shimmer-effect" id="waterShimmer"></div>
+                        </div>
+                    </div>
+                    <div class="water-percentage-label" id="waterPercentLabel">0%</div>
+                </div>
+
+                <!-- Primary buttons row -->
+                <div class="water-primary-buttons-row">
+                    <button class="water-primary-log-btn" onclick="addWaterAmount(250)">+250 mL</button>
+                    <button class="water-primary-log-btn" onclick="addWaterAmount(500)">+500 mL</button>
+                </div>
+
+                <!-- Secondary actions footer -->
+                <div class="water-secondary-actions-row">
+                    <button class="water-sec-action-btn" onclick="undoLastWater()">Undo Last</button>
+                    <button class="water-sec-action-btn" onclick="toggleWaterGoalEdit()">Edit Goal</button>
+                    <button class="water-sec-action-btn danger" onclick="resetWaterToday()">Reset Today</button>
+                </div>
+
+                <!-- Inline Water Goal Editor (Hidden by default) -->
+                <div id="waterTargetEditor" class="water-target-edit-wrapper" style="display: none;">
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label">Water Target (Liters)</label>
+                        <input type="number" class="form-input" id="waterGoalOverrideInput" placeholder="e.g. 2.7" step="0.1" min="0.5" max="10">
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" onclick="saveWaterGoalOverride()" style="padding: 10px 16px; margin: 0; font-size: 13px; flex: 1;">Save</button>
+                        <button class="btn-outline" onclick="resetWaterGoalToRecommended()" id="btnResetWaterGoal" style="padding: 10px 16px; margin: 0; font-size: 13px; border-color: var(--uber-border); color: var(--uber-white); flex: 1;">Reset to Recommended</button>
+                    </div>
+                </div>
+
+                <div class="success-alert" id="waterSuccessAlert" style="display: none; margin-top: 16px;">
+                    🎉 Daily water goal achieved!
                 </div>
             </div>
 
@@ -160,6 +211,101 @@
                         <div class="stat-value" id="statNet">0</div>
                         <div class="stat-label">Net Cals</div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Steps Tracker -->
+            <div class="card" id="stepsTrackerCard">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div class="card-title" style="margin-bottom: 0;">Steps</div>
+                    <button class="steps-reset-btn" onclick="resetStepsToday()" title="Reset Today">🗑️ Reset</button>
+                </div>
+                
+                <!-- Main Header: Steps count and Target -->
+                <div class="steps-main-header">
+                    <div class="steps-focus-group">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="steps-large-value" id="stepsCountText">0</div>
+                            <button class="steps-edit-icon-btn" onclick="toggleStepsCountEdit()" title="Edit Achieved Steps">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="steps-target-subtitle">
+                            of <span id="stepsTargetText">10,000</span> steps
+                            <button class="steps-edit-icon-btn" onclick="toggleStepsTargetEdit()" title="Edit Daily Target">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="steps-percent-badge" id="stepsPercentBadge">0%</div>
+                </div>
+
+                <!-- Inline Achieved Steps Editor -->
+                <div id="stepsCountEditor" class="steps-inline-input-wrapper" style="display: none;">
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="number" class="form-input" id="stepsCountInput" placeholder="Enter steps" min="0" max="100000">
+                        <button class="steps-save-inline-btn" onclick="saveStepsCountEdit()">Save</button>
+                        <button class="steps-cancel-inline-btn" onclick="toggleStepsCountEdit()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- Inline Target Steps Editor -->
+                <div id="stepsTargetEditor" class="steps-inline-input-wrapper" style="display: none;">
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="number" class="form-input" id="stepsTargetInput" placeholder="Enter target" min="100" max="100000">
+                        <button class="steps-save-inline-btn" onclick="saveStepsTargetEdit()">Save</button>
+                        <button class="steps-cancel-inline-btn" onclick="toggleStepsTargetEdit()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="steps-progress-bar-container">
+                    <div class="steps-progress-bar-fill" id="stepsProgressBarFill" style="width: 0%"></div>
+                </div>
+
+                <!-- Encouraging message empty state -->
+                <div class="steps-encouragement" id="stepsEncouragementText">Start walking to track today's progress.</div>
+
+                <!-- Three Stat Cards: Distance, Calories, Pace -->
+                <div class="steps-premium-stats-grid">
+                    <div class="steps-premium-stat-card">
+                        <span class="steps-stat-icon">🚶</span>
+                        <div class="steps-stat-meta">
+                            <span class="steps-stat-title">Distance</span>
+                            <span class="steps-stat-val" id="stepsDistanceLabel">- km</span>
+                        </div>
+                    </div>
+                    
+                    <div class="steps-premium-stat-card">
+                        <span class="steps-stat-icon">🔥</span>
+                        <div class="steps-stat-meta">
+                            <span class="steps-stat-title">Calories</span>
+                            <span class="steps-stat-val" id="stepsCaloriesLabel">- kcal</span>
+                        </div>
+                    </div>
+                    
+                    <div class="steps-premium-stat-card">
+                        <span class="steps-stat-icon">⚡</span>
+                        <div class="steps-stat-meta">
+                            <span class="steps-stat-title">Pace</span>
+                            <select class="steps-premium-pace-select" id="stepsPaceSelect" onchange="changeStepsPace()">
+                                <option value="slow">Slow</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="brisk">Brisk</option>
+                                <option value="fast">Fast</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-warning-alert" id="stepsProfileWarning" style="display: none; margin-top: 12px; font-size: 12px; color: var(--uber-red); background: rgba(255, 59, 48, 0.08); border: 1px solid rgba(255, 59, 48, 0.2); padding: 8px 12px; border-radius: 8px;">
+                    ⚠️ Complete profile (Height, Weight, Gender) to calculate stats.
                 </div>
             </div>
         </div>
@@ -236,14 +382,48 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">First Name</label>
-                        <input type="text" class="form-input" id="userFirstName" placeholder="First name" oninput="saveProfile()">
+                        <div class="inline-edit-wrapper">
+                            <input type="text" class="form-input" id="userFirstName" placeholder="First name" readonly>
+                            <button class="inline-edit-btn" onclick="toggleInlineEdit('userFirstName')" title="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </button>
+                            <button class="inline-save-btn hidden" onclick="saveInlineEdit('userFirstName')" title="Save">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="validation-message" id="userFirstName-error"></div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Last Name</label>
-                        <input type="text" class="form-input" id="userLastName" placeholder="Last name" oninput="saveProfile()">
+                        <div class="inline-edit-wrapper">
+                            <input type="text" class="form-input" id="userLastName" placeholder="Last name" readonly>
+                            <button class="inline-edit-btn" onclick="toggleInlineEdit('userLastName')" title="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </button>
+                            <button class="inline-save-btn hidden" onclick="saveInlineEdit('userLastName')" title="Save">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="validation-message" id="userLastName-error"></div>
                     </div>
                 </div>
-                <div style="font-size: 14px; margin-bottom: 16px; color: var(--uber-gray);" id="profileEmailDisplay">Logged in as: -</div>
+                <div class="email-badge" id="profileEmailDisplay">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                        <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                    <span>Logged in as: -</span>
+                </div>
                 <button class="btn-outline" id="btnLogout" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
             </div>
 
@@ -274,51 +454,78 @@
                 <div class="card-title">Personal Info</div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Age</label>
-                        <input type="number" class="form-input" id="userAge" placeholder="Age (years)" oninput="saveProfile()">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label class="form-label" style="margin-bottom: 0;">Weight</label>
+                            <div class="unit-toggle" id="weightUnitToggle">
+                                <button type="button" class="unit-toggle-btn active" id="weightBtnKg" onclick="setWeightUnit('kg')">kg</button>
+                                <button type="button" class="unit-toggle-btn" id="weightBtnLb" onclick="setWeightUnit('lb')">lb</button>
+                            </div>
+                        </div>
+                        <input type="number" class="form-input" id="userWeight" placeholder="Weight" step="0.1" oninput="saveProfile()">
+                        <div class="validation-message" id="userWeight-error"></div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Weight (kg)</label>
-                        <input type="number" class="form-input" id="userWeight" placeholder="Weight (kg)" step="0.1" oninput="saveProfile()">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label class="form-label" style="margin-bottom: 0;">Height</label>
+                            <div class="unit-toggle" id="heightUnitToggle">
+                                <button type="button" class="unit-toggle-btn active" id="heightBtnCm" onclick="setHeightUnit('cm')">cm</button>
+                                <button type="button" class="unit-toggle-btn" id="heightBtnFt" onclick="setHeightUnit('ft')">ft/in</button>
+                            </div>
+                        </div>
+                        <div id="heightInputContainer">
+                            <input type="number" class="form-input" id="userHeight" placeholder="Height" oninput="saveProfile()">
+                        </div>
+                        <div class="validation-message" id="userHeight-error"></div>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Height (cm)</label>
-                        <input type="number" class="form-input" id="userHeight" placeholder="Height (cm)" oninput="saveProfile()">
+                        <label class="form-label">Age</label>
+                        <input type="number" class="form-input" id="userAge" placeholder="Age (years)" oninput="saveProfile()">
+                        <div class="validation-message" id="userAge-error"></div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Gender</label>
                         <select class="form-select" id="userGender" onchange="saveProfile()">
+                            <option value="" disabled selected>Select...</option>
                             <option value="male">Male</option>
                             <option value="female">Female</option>
                         </select>
+                        <div class="validation-message" id="userGender-error"></div>
                     </div>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Activity Level</label>
-                    <select class="form-select" id="userActivity" onchange="saveProfile()">
-                        <option value="1.2">Sedentary</option>
-                        <option value="1.375">Lightly Active</option>
-                        <option value="1.55" selected>Moderately Active</option>
-                        <option value="1.725">Very Active</option>
-                        <option value="1.9">Extra Active</option>
-                    </select>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
+                        <label class="form-label">Activity Level</label>
+                        <select class="form-select" id="userActivity" onchange="saveProfile()">
+                            <option value="" disabled selected>Select...</option>
+                            <option value="1.2">Sedentary</option>
+                            <option value="1.375">Lightly Active</option>
+                            <option value="1.55">Moderately Active</option>
+                            <option value="1.725">Very Active</option>
+                            <option value="1.9">Extra Active</option>
+                        </select>
+                        <div class="validation-message" id="userActivity-error"></div>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">Goal</label>
                         <select class="form-select" id="userGoal" onchange="handleGoalChange()">
+                            <option value="" disabled selected>Select...</option>
                             <option value="lose">Lose Weight</option>
-                            <option value="maintain" selected>Maintain Weight</option>
+                            <option value="maintain">Maintain Weight</option>
                             <option value="gain">Gain Weight</option>
                         </select>
+                        <div class="validation-message" id="userGoal-error"></div>
                     </div>
+                </div>
+                <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Weekly Target</label>
                         <select class="form-select" id="userWeeklyTarget" onchange="saveProfile()">
+                            <option value="" disabled selected>Select...</option>
                             <!-- Generated dynamically -->
                         </select>
+                        <div class="validation-message" id="userWeeklyTarget-error"></div>
                     </div>
                 </div>
                 <button class="btn-primary" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" style="margin-top: 16px;" disabled>Calculate TDEE</button>
@@ -328,13 +535,6 @@
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-title">Data</div>
-                <button class="btn-outline" id="btnExportReport" onclick="exportReport()">📄 Export Report</button>
-                <button class="btn-secondary" id="btnClearData" onclick="clearAllData()"
-                    style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 12px;">Clear All
-                    Data</button>
-            </div>
 
             <div class="card">
                 <div class="card-title">About</div>
@@ -414,6 +614,148 @@
                         placeholder="e.g., 100g, 1 cup, 1 piece">
                 </div>
                 <button class="btn-primary" id="btnSubmitCustomFood" onclick="addCustomFood()">Add Custom Food</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="modal-overlay" id="exportModal">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <div class="modal-title">Export PDF Report</div>
+                <button class="modal-close" onclick="closeModal('exportModal')">&times;</button>
+            </div>
+            
+            <p style="color: var(--uber-gray); margin-bottom: 20px; line-height: 1.5; font-size: 14px;">
+                Select the time period you would like to include in your printable PDF report.
+            </p>
+
+            <div class="form-group">
+                <label class="form-label">Select Period Type</label>
+                <select class="form-select" id="exportPeriodType" onchange="toggleExportPeriodFields()">
+                    <option value="day">Specific Date</option>
+                    <option value="week" selected>Specific Week (7 Days)</option>
+                    <option value="month">Specific Month</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="exportDateGroup" style="display: none;">
+                <label class="form-label">Choose Date</label>
+                <input type="date" class="form-input" id="exportDateVal">
+            </div>
+
+            <div class="form-group" id="exportWeekGroup">
+                <label class="form-label">End Date of Week</label>
+                <input type="date" class="form-input" id="exportWeekVal">
+            </div>
+
+            <div class="form-group" id="exportMonthGroup" style="display: none;">
+                <label class="form-label">Choose Month</label>
+                <input type="month" class="form-input" id="exportMonthVal">
+            </div>
+
+            <button class="btn-primary" onclick="triggerPDFExport()" style="margin-top: 16px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" style="vertical-align: middle; margin-right: 8px;">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+                Generate PDF Report
+            </button>
+            <button class="btn-outline" onclick="closeModal('exportModal')" style="margin-top: 12px; color: var(--uber-white); border-color: var(--uber-border);">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Onboarding Modal -->
+    <div class="modal-overlay" id="onboardingModal">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <div class="modal-title">Welcome to NutriTrack! 👋</div>
+                <button class="modal-close" onclick="closeOnboarding()">&times;</button>
+            </div>
+
+            <p style="color: var(--uber-gray); margin-bottom: 20px; line-height: 1.5;">
+                Let's set up your profile to get personalized nutrition recommendations. You can skip this and add details later in Profile.
+            </p>
+
+            <div class="form-group">
+                <label class="form-label">First Name</label>
+                <input type="text" class="form-input" id="onboardFirstName" placeholder="First name">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Last Name</label>
+                <input type="text" class="form-input" id="onboardLastName" placeholder="Last name">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Age</label>
+                    <input type="number" class="form-input" id="onboardAge" placeholder="Age (years)">
+                </div>
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <label class="form-label" style="margin-bottom: 0;">Weight</label>
+                        <div class="unit-toggle" id="onboardWeightUnitToggle">
+                            <button type="button" class="unit-toggle-btn active" id="onboardWeightBtnKg" onclick="setOnboardWeightUnit('kg')">kg</button>
+                            <button type="button" class="unit-toggle-btn" id="onboardWeightBtnLb" onclick="setOnboardWeightUnit('lb')">lb</button>
+                        </div>
+                    </div>
+                    <input type="number" class="form-input" id="onboardWeight" placeholder="Weight" step="0.1">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <label class="form-label" style="margin-bottom: 0;">Height</label>
+                        <div class="unit-toggle" id="onboardHeightUnitToggle">
+                            <button type="button" class="unit-toggle-btn active" id="onboardHeightBtnCm" onclick="setOnboardHeightUnit('cm')">cm</button>
+                            <button type="button" class="unit-toggle-btn" id="onboardHeightBtnFt" onclick="setOnboardHeightUnit('ft')">ft/in</button>
+                        </div>
+                    </div>
+                    <div id="onboardHeightInputContainer">
+                        <input type="number" class="form-input" id="onboardHeight" placeholder="Height">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Gender</label>
+                    <select class="form-select" id="onboardGender">
+                        <option value="" disabled selected>Select...</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Activity Level</label>
+                <select class="form-select" id="onboardActivity">
+                    <option value="" disabled selected>Select...</option>
+                    <option value="1.2">Sedentary</option>
+                    <option value="1.375">Lightly Active</option>
+                    <option value="1.55">Moderately Active</option>
+                    <option value="1.725">Very Active</option>
+                    <option value="1.9">Extra Active</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Goal</label>
+                    <select class="form-select" id="onboardGoal">
+                        <option value="" disabled selected>Select...</option>
+                        <option value="lose">Lose Weight</option>
+                        <option value="maintain">Maintain Weight</option>
+                        <option value="gain">Gain Weight</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Weekly Target</label>
+                    <select class="form-select" id="onboardWeeklyTarget">
+                        <option value="" disabled selected>Select...</option>
+                        <!-- Generated dynamically -->
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: 16px;">
+                <button class="btn-secondary" onclick="closeOnboarding()" style="flex: 1;">Skip for Now</button>
+                <button class="btn-primary" onclick="saveOnboarding()" style="flex: 1;">Save Profile</button>
             </div>
         </div>
     </div>

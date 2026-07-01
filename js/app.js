@@ -8,8 +8,16 @@ let appData = {
     entries: {},
     weights: [],
     water: {},
+    steps: {},
     currentDate: new Date().toISOString().split('T')[0]
 };
+
+let currentWeightUnit = 'kg';
+let currentHeightUnit = 'cm';
+let onboardWeightUnit = 'kg';
+let onboardHeightUnit = 'cm';
+let waterHistory = [];
+let goalGlowTriggered = false;
 
 // ==================== INIT ====================
 
@@ -150,6 +158,7 @@ async function checkAuthStatus() {
                 appData.recommendedGoals = { calories: null, protein: null, carbs: null, fat: null, bmr: 0, tdee: 0 };
             }
             if (appData.isCustomGoals === undefined) appData.isCustomGoals = false;
+            if (!appData.steps) appData.steps = {};
         } else {
             appData = {
                 goals: { calories: null, protein: null, carbs: null, fat: null },
@@ -159,26 +168,110 @@ async function checkAuthStatus() {
                 entries: {},
                 weights: [],
                 water: {},
+                steps: {},
                 currentDate: new Date().toISOString().split('T')[0]
             };
         }
         
+        migrateWaterData();
         // Re-populate goals in inputs
         document.getElementById('goalCalories').value = appData.goals.calories !== null && appData.goals.calories !== undefined ? appData.goals.calories : '';
         document.getElementById('goalProtein').value = appData.goals.protein !== null && appData.goals.protein !== undefined ? appData.goals.protein : '';
         document.getElementById('goalCarbs').value = appData.goals.carbs !== null && appData.goals.carbs !== undefined ? appData.goals.carbs : '';
         document.getElementById('goalFat').value = appData.goals.fat !== null && appData.goals.fat !== undefined ? appData.goals.fat : '';
 
+        let currentUnitSystem = 'metric';
         if (appData.profile) {
             document.getElementById('userFirstName').value = appData.profile.firstName || '';
             document.getElementById('userLastName').value = appData.profile.lastName || '';
             document.getElementById('userAge').value = appData.profile.age !== null && appData.profile.age !== undefined ? appData.profile.age : '';
-            document.getElementById('userWeight').value = appData.profile.weight !== null && appData.profile.weight !== undefined ? appData.profile.weight : '';
-            document.getElementById('userHeight').value = appData.profile.height !== null && appData.profile.height !== undefined ? appData.profile.height : '';
-            document.getElementById('userGender').value = appData.profile.gender || 'male';
-            document.getElementById('userActivity').value = appData.profile.activity || '1.55';
-            document.getElementById('userGoal').value = appData.profile.goal || 'maintain';
-            updateWeeklyTargetOptions(appData.profile.goal || 'maintain', appData.profile.weeklyTarget);
+            
+            // Weight Unit Setup
+            const wUnit = appData.profile.weightUnit || 'kg';
+            currentWeightUnit = wUnit;
+            if (wUnit === 'lb') {
+                document.getElementById('weightBtnKg').classList.remove('active');
+                document.getElementById('weightBtnLb').classList.add('active');
+            } else {
+                document.getElementById('weightBtnKg').classList.add('active');
+                document.getElementById('weightBtnLb').classList.remove('active');
+            }
+            
+            // Height Unit Setup
+            const hUnit = appData.profile.heightUnit || 'cm';
+            currentHeightUnit = hUnit;
+            if (hUnit === 'ft') {
+                document.getElementById('heightBtnCm').classList.remove('active');
+                document.getElementById('heightBtnFt').classList.add('active');
+            } else {
+                document.getElementById('heightBtnCm').classList.add('active');
+                document.getElementById('heightBtnFt').classList.remove('active');
+            }
+            
+            const weightInput = document.getElementById('userWeight');
+            const heightContainer = document.getElementById('heightInputContainer');
+            
+            let displayWeight = appData.profile.weight;
+            let cm = appData.profile.height;
+            
+            if (wUnit === 'lb' && displayWeight) {
+                displayWeight = displayWeight * 2.20462;
+            }
+            weightInput.value = displayWeight ? Math.round(displayWeight * 10) / 10 : '';
+            
+            if (hUnit === 'ft') {
+                heightContainer.innerHTML = `
+                    <div class="height-double-input">
+                        <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
+                        <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                    </div>
+                `;
+                if (cm) {
+                    const totalInches = cm / 2.54;
+                    let ft = Math.floor(totalInches / 12);
+                    let inch = Math.round(totalInches % 12);
+                    if (inch === 12) {
+                        ft += 1;
+                        inch = 0;
+                    }
+                    document.getElementById('userHeightFt').value = ft;
+                    document.getElementById('userHeightIn').value = inch;
+                }
+            } else {
+                heightContainer.innerHTML = `
+                    <input type="number" class="form-input" id="userHeight" placeholder="Height" oninput="saveProfile()">
+                `;
+                if (cm) {
+                    document.getElementById('userHeight').value = Math.round(cm * 10) / 10;
+                }
+            }
+            
+            document.getElementById('userGender').value = appData.profile.gender || '';
+            document.getElementById('userActivity').value = appData.profile.activity || '';
+            document.getElementById('userGoal').value = appData.profile.goal || '';
+            updateWeeklyTargetOptions(appData.profile.goal || '', appData.profile.weeklyTarget);
+
+            // Update Progress Page weight input placeholder
+            const weightInputProg = document.getElementById('weightInput');
+            if (weightInputProg) {
+                weightInputProg.placeholder = wUnit === 'lb' ? 'Enter weight (lb)' : 'Enter weight (kg)';
+            }
+        }
+
+        // Onboarding Check
+        const onboardKey = `onboard_prompted_${user.id || user.email}`;
+        const hasPrompted = localStorage.getItem(onboardKey);
+        const needsOnboarding = (!appData.profile.age || !appData.profile.weight || !appData.profile.height) && !hasPrompted;
+        if (needsOnboarding) {
+            // Pre-fill name if available from signup
+            if (appData.profile.firstName) {
+                document.getElementById('onboardFirstName').value = appData.profile.firstName;
+            }
+            if (appData.profile.lastName) {
+                document.getElementById('onboardLastName').value = appData.profile.lastName;
+            }
+            localStorage.setItem(onboardKey, 'true');
+            setTimeout(() => showOnboarding(), 500);
         }
 
         // Update dashboard greeting
@@ -269,15 +362,22 @@ function setupDateStrip() {
 }
 
 function selectDate(dateStr) {
-    appData.currentDate = dateStr;
-    setupDateStrip();
-    updateDashboard();
-    renderDiary();
-    document.getElementById('diaryDate').textContent = formatDate(dateStr);
+    const loader = document.getElementById('dashboardLoader');
+    if (loader) loader.classList.add('active');
+    
+    setTimeout(() => {
+        appData.currentDate = dateStr;
+        setupDateStrip();
+        updateDashboard();
+        renderDiary();
+        updateDateDisplay();
+        document.getElementById('diaryDate').textContent = formatDate(dateStr);
+        if (loader) loader.classList.remove('active');
+    }, 400);
 }
 
 function formatDate(dateStr) {
-    const d = new Date(dateStr);
+    const d = new Date(dateStr + 'T00:00:00');
     const today = new Date().toISOString().split('T')[0];
     if (dateStr === today) return "Today's meals";
     return d.toLocaleDateString('en', { weekday: 'long', month: 'short', day: 'numeric' });
@@ -285,8 +385,8 @@ function formatDate(dateStr) {
 
 function updateDateDisplay() {
     const options = { weekday: 'long', month: 'short', day: 'numeric' };
-    document.getElementById('currentDate').textContent =
-        new Date().toLocaleDateString('en-US', options);
+    const d = new Date(appData.currentDate + 'T00:00:00');
+    document.getElementById('currentDate').textContent = d.toLocaleDateString('en-US', options);
 }
 
 function updateGreeting() {
@@ -346,6 +446,9 @@ function updateDashboard() {
     // Water
     renderWater();
 
+    // Steps
+    renderSteps();
+
     // Stats
     const mealCount = Object.keys(entries).length;
     const itemCount = Object.values(entries).reduce((a, b) => a + b.length, 0);
@@ -385,74 +488,390 @@ function calculateTotals(entries) {
 
 // ==================== WATER ====================
 
-function renderWater() {
-    const count = appData.water[appData.currentDate] || 0;
-    const container = document.getElementById('waterGlasses');
-    container.innerHTML = '';
-
-    for (let i = 0; i < 8; i++) {
-        const glass = document.createElement('div');
-        glass.className = `water-glass ${i < count ? 'filled' : ''}`;
-        
-        // Water fill with gradient
-        const waterFill = document.createElement('div');
-        waterFill.className = 'water-fill';
-        glass.appendChild(waterFill);
-        
-        // Wave surface effect
-        const waterSurface = document.createElement('div');
-        waterSurface.className = 'water-surface';
-        waterFill.appendChild(waterSurface);
-        
-        // Bubbles
-        for (let b = 0; b < 4; b++) {
-            const bubble = document.createElement('div');
-            bubble.className = 'bubble';
-            waterFill.appendChild(bubble);
+function migrateWaterData() {
+    if (!appData.water) appData.water = {};
+    Object.keys(appData.water).forEach(date => {
+        const val = appData.water[date];
+        if (val > 0 && val < 50) {
+            appData.water[date] = val * 250;
         }
-        
-        // Glass shine effect
-        const glassShine = document.createElement('div');
-        glassShine.className = 'glass-shine';
-        glass.appendChild(glassShine);
-        
-        // Water icon
-        const waterIcon = document.createElement('div');
-        waterIcon.className = 'water-icon';
-        waterIcon.textContent = '💧';
-        glass.appendChild(waterIcon);
-        
-        // Drop animation on click
-        glass.onclick = () => {
-            if (i >= count) {
-                const drop = document.createElement('div');
-                drop.className = 'water-drop';
-                glass.appendChild(drop);
-                setTimeout(() => drop.remove(), 600);
-            }
-            setWater(i + 1);
-        };
-        
-        container.appendChild(glass);
-    }
-
-    document.getElementById('waterCount').textContent = `${count} / 8 glasses`;
+    });
 }
 
-async function addWater() {
+// Pure function for calculating water goal in mL
+function calculateWaterGoalMl(weightKg, activityLevel) {
+    return NutritionCalculator.calculateWaterGoalMl(weightKg, activityLevel);
+}
+
+function calculateRecommendedWaterGoal(profile) {
+    if (!profile || !profile.weight) return 2500;
+    return calculateWaterGoalMl(profile.weight, profile.activity);
+}
+
+function getDailyWaterGoal() {
+    if (appData.profile && appData.profile.customWaterGoal) {
+        return parseFloat(appData.profile.customWaterGoal);
+    }
+    return calculateRecommendedWaterGoal(appData.profile);
+}
+
+function renderWater() {
     const current = appData.water[appData.currentDate] || 0;
-    if (current < 8) {
-        appData.water[appData.currentDate] = current + 1;
-        await saveData();
-        renderWater();
-        showToast('Water logged! 💧');
+    const target = getDailyWaterGoal();
+    
+    const currentL = (current / 1000).toFixed(1);
+    const targetL = (target / 1000).toFixed(1);
+    
+    // Set large text components
+    document.getElementById('waterCurrentIntake').textContent = `${currentL} L`;
+    document.getElementById('waterGoalTotal').textContent = `${targetL} L`;
+    
+    // Remaining text below large text
+    const remainingVal = Math.max(0, target - current);
+    const remainingL = (remainingVal / 1000).toFixed(1);
+    const remainingTextEl = document.getElementById('waterRemainingText');
+    if (current >= target) {
+        remainingTextEl.textContent = 'Goal achieved!';
+        remainingTextEl.style.color = 'var(--uber-green)';
+    } else {
+        remainingTextEl.textContent = `${remainingL} L Remaining`;
+        remainingTextEl.style.color = 'var(--uber-gray)';
+    }
+    
+    // Percentage and progress bar fill width
+    const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+    document.getElementById('waterPercentLabel').textContent = `${percent}%`;
+    
+    const progressBarFill = document.getElementById('waterProgressBarFill');
+    if (progressBarFill) {
+        progressBarFill.style.width = `${percent}%`;
+    }
+    
+    // Goal achieved one-time glow logic
+    if (current >= target && target > 0) {
+        if (!goalGlowTriggered) {
+            const card = document.getElementById('waterTrackerCard');
+            if (card) {
+                card.classList.add('goal-glow-active');
+                setTimeout(() => {
+                    card.classList.remove('goal-glow-active');
+                }, 1200);
+            }
+            goalGlowTriggered = true;
+        }
+    } else {
+        goalGlowTriggered = false;
+    }
+    
+    const successAlert = document.getElementById('waterSuccessAlert');
+    if (successAlert) {
+        if (current >= target && target > 0) {
+            successAlert.style.display = 'flex';
+        } else {
+            successAlert.style.display = 'none';
+        }
     }
 }
 
-async function setWater(count) {
-    appData.water[appData.currentDate] = count;
+function toggleWaterGoalEdit() {
+    const editor = document.getElementById('waterTargetEditor');
+    if (editor.style.display === 'none') {
+        editor.style.display = 'block';
+        const target = getDailyWaterGoal();
+        document.getElementById('waterGoalOverrideInput').value = (target / 1000).toFixed(1);
+    } else {
+        editor.style.display = 'none';
+    }
+}
+
+async function saveWaterGoalOverride() {
+    const val = parseFloat(document.getElementById('waterGoalOverrideInput').value);
+    if (isNaN(val) || val < 0.5 || val > 10) {
+        showToast('Please enter a target between 0.5 L and 10 L');
+        return;
+    }
+    
+    if (!appData.profile) appData.profile = {};
+    appData.profile.customWaterGoal = val * 1000;
+    await saveData();
+    
+    document.getElementById('waterTargetEditor').style.display = 'none';
+    renderWater();
+    showToast('Custom water target saved! 🎯');
+}
+
+async function resetWaterGoalToRecommended() {
+    if (!appData.profile) appData.profile = {};
+    appData.profile.customWaterGoal = null;
+    await saveData();
+    
+    document.getElementById('waterTargetEditor').style.display = 'none';
+    renderWater();
+    showToast('Restored recommended water goal 💧');
+}
+
+async function addWaterAmount(amount) {
+    const current = appData.water[appData.currentDate] || 0;
+    appData.water[appData.currentDate] = current + amount;
+    
+    waterHistory.push({ date: appData.currentDate, amount: amount });
+    
+    // Trigger progress fill shimmer for 2.5 seconds
+    const shimmer = document.getElementById('waterShimmer');
+    if (shimmer) {
+        shimmer.classList.add('shimmer-active');
+        const currentTimer = shimmer.dataset.timerId;
+        if (currentTimer) clearTimeout(parseInt(currentTimer));
+        
+        const newTimer = setTimeout(() => {
+            shimmer.classList.remove('shimmer-active');
+        }, 2500);
+        shimmer.dataset.timerId = newTimer.toString();
+    }
+    
     await saveData();
     renderWater();
+    showToast(`Logged +${amount} mL! 💧`);
+}
+
+async function undoLastWater() {
+    const idx = [...waterHistory].reverse().findIndex(h => h.date === appData.currentDate);
+    if (idx === -1) {
+        showToast('No logged water to undo for today');
+        return;
+    }
+    
+    const realIdx = waterHistory.length - 1 - idx;
+    const lastLogged = waterHistory[realIdx];
+    
+    const current = appData.water[appData.currentDate] || 0;
+    appData.water[appData.currentDate] = Math.max(0, current - lastLogged.amount);
+    
+    waterHistory.splice(realIdx, 1);
+    
+    await saveData();
+    renderWater();
+    showToast('Last drink undone! ↩️');
+}
+
+async function resetWaterToday() {
+    if (confirm('Are you sure you want to reset today\'s water intake?')) {
+        appData.water[appData.currentDate] = 0;
+        waterHistory = waterHistory.filter(h => h.date !== appData.currentDate);
+        
+        await saveData();
+        renderWater();
+        showToast('Water intake reset today 🗑️');
+    }
+}
+
+// ==================== STEPS ====================
+
+let lastRenderedStepsCount = null;
+
+function animateStepsCounter(targetVal) {
+    const el = document.getElementById('stepsCountText');
+    if (!el) return;
+    
+    const startVal = lastRenderedStepsCount !== null ? lastRenderedStepsCount : 0;
+    lastRenderedStepsCount = targetVal;
+    
+    if (startVal === targetVal) {
+        el.textContent = targetVal.toLocaleString();
+        return;
+    }
+    
+    const duration = 600; // ms
+    const startTime = performance.now();
+    
+    function update(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Ease out cubic
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(startVal + (targetVal - startVal) * ease);
+        el.textContent = current.toLocaleString();
+        
+        if (progress < 1) {
+            requestAnimationFrame(update);
+        } else {
+            el.textContent = targetVal.toLocaleString();
+        }
+    }
+    
+    requestAnimationFrame(update);
+}
+
+function migrateStepsData() {
+    if (!appData.steps) appData.steps = {};
+    Object.keys(appData.steps).forEach(date => {
+        if (appData.steps[date].target === undefined) {
+            appData.steps[date].target = 10000;
+        }
+    });
+}
+
+function renderSteps() {
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    
+    // Animate counter display
+    animateStepsCounter(dayData.count || 0);
+    
+    // Set target display
+    document.getElementById('stepsTargetText').textContent = (dayData.target || 10000).toLocaleString();
+    
+    // Progress Bar & Badge
+    const percent = dayData.target > 0 ? Math.min(100, Math.round(((dayData.count || 0) / dayData.target) * 100)) : 0;
+    document.getElementById('stepsProgressBarFill').style.width = `${percent}%`;
+    document.getElementById('stepsPercentBadge').textContent = `${percent}%`;
+    
+    // Empty state encouragement display
+    const encouragementText = document.getElementById('stepsEncouragementText');
+    if ((dayData.count || 0) === 0) {
+        encouragementText.style.display = 'block';
+    } else {
+        encouragementText.style.display = 'none';
+    }
+    
+    // Set pace select option
+    document.getElementById('stepsPaceSelect').value = dayData.pace || 'normal';
+    
+    // Check profile
+    const profile = appData.profile || {};
+    const warningEl = document.getElementById('stepsProfileWarning');
+    const distanceValEl = document.getElementById('stepsDistanceLabel');
+    const caloriesValEl = document.getElementById('stepsCaloriesLabel');
+    
+    const hasHeight = profile.height && parseFloat(profile.height) > 0;
+    const hasWeight = profile.weight && parseFloat(profile.weight) > 0;
+    const hasGender = profile.gender === 'male' || profile.gender === 'female';
+    
+    if (!hasHeight || !hasWeight || !hasGender) {
+        warningEl.style.display = 'block';
+        distanceValEl.textContent = '-';
+        caloriesValEl.textContent = '-';
+    } else {
+        warningEl.style.display = 'none';
+        
+        const stats = NutritionCalculator.calculateStepsStats(
+            dayData.count || 0,
+            dayData.pace || 'normal',
+            profile.height,
+            profile.weight,
+            profile.gender
+        );
+        
+        distanceValEl.textContent = `${stats.distance.toFixed(2)} km`;
+        caloriesValEl.textContent = `${stats.calories} kcal`;
+    }
+}
+
+function toggleStepsCountEdit() {
+    const wrapper = document.getElementById('stepsCountEditor');
+    const input = document.getElementById('stepsCountInput');
+    if (wrapper.style.display === 'none') {
+        wrapper.style.display = 'block';
+        const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+        input.value = dayData.count || 0;
+        input.focus();
+    } else {
+        wrapper.style.display = 'none';
+    }
+}
+
+async function saveStepsCountEdit() {
+    const input = document.getElementById('stepsCountInput');
+    const val = parseInt(input.value);
+    
+    if (isNaN(val) || val < 0 || val > 100000) {
+        showToast('Steps achieved must be between 0 and 100,000');
+        input.focus();
+        return;
+    }
+    
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.count = val;
+    appData.steps[appData.currentDate] = dayData;
+    
+    await saveData();
+    document.getElementById('stepsCountEditor').style.display = 'none';
+    renderSteps();
+    showToast('Achieved steps updated! 👟');
+}
+
+function toggleStepsTargetEdit() {
+    const wrapper = document.getElementById('stepsTargetEditor');
+    const input = document.getElementById('stepsTargetInput');
+    if (wrapper.style.display === 'none') {
+        wrapper.style.display = 'block';
+        const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+        input.value = dayData.target || 10000;
+        input.focus();
+    } else {
+        wrapper.style.display = 'none';
+    }
+}
+
+async function saveStepsTargetEdit() {
+    const input = document.getElementById('stepsTargetInput');
+    const val = parseInt(input.value);
+    
+    if (isNaN(val) || val < 100 || val > 100000) {
+        showToast('Daily target must be between 100 and 100,000 steps');
+        input.focus();
+        return;
+    }
+    
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.target = val;
+    appData.steps[appData.currentDate] = dayData;
+    
+    await saveData();
+    document.getElementById('stepsTargetEditor').style.display = 'none';
+    renderSteps();
+    showToast('Daily target updated! 🎯');
+}
+
+async function addStepsAmount(amount) {
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    
+    const newCount = (dayData.count || 0) + amount;
+    if (newCount > 100000) {
+        showToast('Maximum daily steps is 100,000');
+        return;
+    }
+    
+    dayData.count = newCount;
+    appData.steps[appData.currentDate] = dayData;
+    
+    await saveData();
+    renderSteps();
+    showToast(`Logged +${amount} steps! 👟`);
+}
+
+async function changeStepsPace() {
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.pace = document.getElementById('stepsPaceSelect').value;
+    appData.steps[appData.currentDate] = dayData;
+    
+    await saveData();
+    renderSteps();
+}
+
+async function resetStepsToday() {
+    if (confirm('Are you sure you want to reset today\'s steps?')) {
+        migrateStepsData();
+        appData.steps[appData.currentDate] = { count: 0, target: 10000, pace: 'normal' };
+        
+        await saveData();
+        renderSteps();
+        showToast('Steps reset today 🗑️');
+    }
 }
 
 // ==================== DIARY ====================
@@ -653,10 +1072,22 @@ async function updateGoals() {
     showToast('Goals updated');
 }
 
-function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null) {
-    const targetSelect = document.getElementById('userWeeklyTarget');
+function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, selectId = 'userWeeklyTarget') {
+    const targetSelect = document.getElementById(selectId);
     if (!targetSelect) return;
     targetSelect.innerHTML = '';
+
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Select...';
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    targetSelect.appendChild(placeholder);
+
+    if (!selectedGoal) {
+        targetSelect.value = '';
+        return;
+    }
 
     const goalConfig = NutritionGoalsConfig[selectedGoal] || NutritionGoalsConfig.maintain;
     goalConfig.targets.forEach(target => {
@@ -666,15 +1097,14 @@ function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null) {
         targetSelect.appendChild(option);
     });
 
-    // Check if the saved/previous target value is still valid under new goal selection
     const targetValues = goalConfig.targets.map(t => t.value);
-    const savedNum = savedTargetValue !== null ? parseFloat(savedTargetValue) : null;
+    const savedNum = savedTargetValue !== null && savedTargetValue !== '' ? parseFloat(savedTargetValue) : null;
 
     if (savedNum !== null && targetValues.some(v => Math.abs(v - savedNum) < 0.001)) {
         const exactMatch = goalConfig.targets.find(t => Math.abs(t.value - savedNum) < 0.001);
         targetSelect.value = exactMatch.value;
     } else {
-        targetSelect.value = goalConfig.targets[0].value;
+        targetSelect.value = '';
     }
 }
 
@@ -689,80 +1119,90 @@ async function saveProfile() {
     const lastName = (document.getElementById('userLastName').value || '').trim();
     const ageInput = document.getElementById('userAge').value;
     const weightInput = document.getElementById('userWeight').value;
-    const heightInput = document.getElementById('userHeight').value;
     const gender = document.getElementById('userGender').value;
-    const activity = parseFloat(document.getElementById('userActivity').value) || 1.55;
+    const activityInput = document.getElementById('userActivity').value;
+    const activity = activityInput !== '' ? parseFloat(activityInput) : null;
     const goal = document.getElementById('userGoal').value;
     const weeklyTarget = document.getElementById('userWeeklyTarget').value;
+    
+    const weightUnit = currentWeightUnit;
+    const heightUnit = currentHeightUnit;
 
-    // Validate goal and target combination
-    const goalValidation = NutritionCalculator.validateGoalCombination(goal, weeklyTarget);
-    if (!goalValidation.isValid) {
-        showToast(`Validation Error: ${goalValidation.error} ❌`);
+    if (!validateProfile()) {
         return;
     }
 
+    let weight = weightInput !== '' ? parseFloat(weightInput) : null;
+    let height = null;
+    
+    if (weightUnit === 'lb' && weight !== null) {
+        weight = weight / 2.20462;
+    }
+    
+    if (heightUnit === 'ft') {
+        const ftVal = document.getElementById('userHeightFt') ? document.getElementById('userHeightFt').value : '';
+        const inVal = document.getElementById('userHeightIn') ? document.getElementById('userHeightIn').value : '';
+        if (ftVal !== '' || inVal !== '') {
+            const ft = parseFloat(ftVal) || 0;
+            const inch = parseFloat(inVal) || 0;
+            height = (ft * 12 + inch) * 2.54;
+        }
+    } else {
+        const heightVal = document.getElementById('userHeight') ? document.getElementById('userHeight').value : '';
+        if (heightVal !== '') height = parseFloat(heightVal);
+    }
+
     appData.profile = {
-        firstName: firstName,
-        lastName: lastName,
+        firstName,
+        lastName,
         age: ageInput !== '' ? parseInt(ageInput) : null,
-        weight: weightInput !== '' ? parseFloat(weightInput) : null,
-        height: heightInput !== '' ? parseInt(heightInput) : null,
-        gender: gender,
-        activity: activity,
-        goal: goal,
-        weeklyTarget: weeklyTarget
+        weight,
+        height,
+        gender,
+        activity,
+        goal,
+        weeklyTarget,
+        weightUnit,
+        heightUnit
     };
 
-    // Update greeting whenever name changes
     updateGreeting();
 
-    // If inputs are complete, validate and calculate automatically
-    if (appData.profile.age && appData.profile.weight && appData.profile.height) {
-        const validation = NutritionCalculator.validateInputs(appData.profile.age, appData.profile.height, appData.profile.weight);
-        if (validation.isValid) {
-            // Auto-calculate recommendations using service module
-            const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
+    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
+        const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
 
-            // Save calculations
-            appData.recommendedGoals = {
+        appData.recommendedGoals = {
+            calories: calculations.calories,
+            protein: calculations.protein,
+            carbs: calculations.carbs,
+            fat: calculations.fat,
+            bmr: calculations.bmr,
+            tdee: calculations.tdee
+        };
+
+        document.getElementById('bmrDisplay').textContent = Math.round(calculations.bmr).toLocaleString();
+        document.getElementById('tdeeDisplay').textContent = Math.round(calculations.tdee).toLocaleString();
+
+        if (!appData.isCustomGoals) {
+            appData.goals = {
                 calories: calculations.calories,
                 protein: calculations.protein,
                 carbs: calculations.carbs,
-                fat: calculations.fat,
-                bmr: calculations.bmr,
-                tdee: calculations.tdee
+                fat: calculations.fat
             };
-
-            // Update UI Stats Displays
-            document.getElementById('bmrDisplay').textContent = Math.round(calculations.bmr).toLocaleString();
-            document.getElementById('tdeeDisplay').textContent = Math.round(calculations.tdee).toLocaleString();
-
-            // If goals are not customized, automatically apply the calculations to active goals
-            if (!appData.isCustomGoals) {
-                appData.goals = {
-                    calories: calculations.calories,
-                    protein: calculations.protein,
-                    carbs: calculations.carbs,
-                    fat: calculations.fat
-                };
-                
-                // Update input values in UI
-                document.getElementById('goalCalories').value = calculations.calories;
-                document.getElementById('goalProtein').value = calculations.protein;
-                document.getElementById('goalCarbs').value = calculations.carbs;
-                document.getElementById('goalFat').value = calculations.fat;
-            }
+            
+            document.getElementById('goalCalories').value = calculations.calories;
+            document.getElementById('goalProtein').value = calculations.protein;
+            document.getElementById('goalCarbs').value = calculations.carbs;
+            document.getElementById('goalFat').value = calculations.fat;
         }
     } else {
-        // Clear BMR / TDEE displays if inputs are incomplete
         document.getElementById('bmrDisplay').textContent = '-';
         document.getElementById('tdeeDisplay').textContent = '-';
     }
 
-    // Toggle Calculate Button state
     const calcBtn = document.getElementById('btnCalculateRecs');
-    if (appData.profile.age && appData.profile.weight && appData.profile.height) {
+    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
         calcBtn.disabled = false;
     } else {
         calcBtn.disabled = true;
@@ -778,18 +1218,37 @@ async function handleCalculateRecommendations() {
 
     try {
         const age = parseInt(document.getElementById('userAge').value);
-        const weight = parseFloat(document.getElementById('userWeight').value);
-        const height = parseInt(document.getElementById('userHeight').value);
+        const weightInput = document.getElementById('userWeight').value;
         const gender = document.getElementById('userGender').value;
         const activity = parseFloat(document.getElementById('userActivity').value) || 1.55;
         const goal = document.getElementById('userGoal').value;
         const weeklyTarget = document.getElementById('userWeeklyTarget').value;
+        
+        const weightUnit = currentWeightUnit;
+        const heightUnit = currentHeightUnit;
 
-        // Validate goal and target combination
-        const goalValidation = NutritionCalculator.validateGoalCombination(goal, weeklyTarget);
-        if (!goalValidation.isValid) {
-            showToast(`Validation Error: ${goalValidation.error} ❌`);
+        if (!validateProfile()) {
             return;
+        }
+
+        let weight = weightInput !== '' ? parseFloat(weightInput) : null;
+        let height = null;
+        
+        if (weightUnit === 'lb' && weight !== null) {
+            weight = weight / 2.20462;
+        }
+        
+        if (heightUnit === 'ft') {
+            const ftVal = document.getElementById('userHeightFt') ? document.getElementById('userHeightFt').value : '';
+            const inVal = document.getElementById('userHeightIn') ? document.getElementById('userHeightIn').value : '';
+            if (ftVal !== '' || inVal !== '') {
+                const ft = parseFloat(ftVal) || 0;
+                const inch = parseFloat(inVal) || 0;
+                height = (ft * 12 + inch) * 2.54;
+            }
+        } else {
+            const heightVal = document.getElementById('userHeight') ? document.getElementById('userHeight').value : '';
+            if (heightVal !== '') height = parseFloat(heightVal);
         }
 
         // Validate inputs using NutritionCalculator
@@ -801,7 +1260,7 @@ async function handleCalculateRecommendations() {
         }
 
         // Save profile state
-        appData.profile = { age, weight, height, gender, activity, goal, weeklyTarget };
+        appData.profile = { firstName: appData.profile.firstName, lastName: appData.profile.lastName, age, weight, height, gender, activity, goal, weeklyTarget, weightUnit, heightUnit };
 
         // Auto-calculate recommendations using service module
         const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
@@ -883,8 +1342,8 @@ async function resetToGoalsRecommendation() {
 // ==================== WEIGHT & CHARTS ====================
 
 async function logWeight() {
-    const weight = parseFloat(document.getElementById('weightInput').value);
-    if (!weight || weight <= 0) {
+    const weightVal = parseFloat(document.getElementById('weightInput').value);
+    if (!weightVal || weightVal <= 0) {
         showToast('Please enter a valid weight');
         return;
     }
@@ -893,6 +1352,12 @@ async function logWeight() {
     btn.classList.add('btn-loading');
 
     try {
+        const sys = (appData.profile && appData.profile.weightUnit) || 'kg';
+        let weight = weightVal;
+        if (sys === 'lb') {
+            weight = weightVal / 2.20462;
+        }
+
         appData.weights.push({
             date: appData.currentDate,
             weight: weight,
@@ -904,7 +1369,11 @@ async function logWeight() {
 
         // Update profile weight
         appData.profile.weight = weight;
-        document.getElementById('userWeight').value = weight;
+        
+        const userWeightInput = document.getElementById('userWeight');
+        if (userWeightInput) {
+            userWeightInput.value = sys === 'imperial' ? Math.round(weightVal * 10) / 10 : Math.round(weight * 10) / 10;
+        }
 
         await saveData();
         document.getElementById('weightInput').value = '';
@@ -921,195 +1390,428 @@ async function logWeight() {
 // ==================== DATA EXPORT/IMPORT ====================
 
 function exportReport() {
-    const btn = document.getElementById('btnExportReport');
-    btn.classList.add('btn-loading');
-
+    const periodType = document.getElementById('exportPeriodType').value;
+    const btn = document.querySelector('.header-icon-btn');
+    if (btn) btn.classList.add('btn-loading');
+    
     try {
         const profile = appData.profile || {};
         const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
         const goals = appData.goals || {};
         const recommended = appData.recommendedGoals || {};
         const weights = appData.weights || [];
-        const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-
-        // Gather last 7 days of diary data
-        const last7Days = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            const dateStr = d.toISOString().split('T')[0];
-            const dayEntries = appData.entries[dateStr] || {};
+        
+        let reportTitle = "";
+        let dateRangeDisplay = "";
+        let daysToInclude = [];
+        
+        if (periodType === 'day') {
+            const dateStr = document.getElementById('exportDateVal').value;
+            const d = new Date(dateStr + 'T00:00:00');
+            const formatted = d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            reportTitle = `Daily Report — ${formatted}`;
+            dateRangeDisplay = formatted;
+            daysToInclude.push({
+                dateStr,
+                label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+            });
+        } else if (periodType === 'week') {
+            const endDateStr = document.getElementById('exportWeekVal').value;
+            const endDate = new Date(endDateStr + 'T00:00:00');
+            
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(endDate);
+                d.setDate(d.getDate() - i);
+                const dateStr = d.toISOString().split('T')[0];
+                daysToInclude.push({
+                    dateStr,
+                    label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+                });
+            }
+            
+            const startLabel = daysToInclude[0].label;
+            const endLabel = daysToInclude[6].label;
+            reportTitle = `Weekly Report — ${startLabel} to ${endLabel}`;
+            dateRangeDisplay = `${startLabel} — ${endLabel}`;
+        } else if (periodType === 'month') {
+            const monthStr = document.getElementById('exportMonthVal').value;
+            const [year, month] = monthStr.split('-').map(Number);
+            
+            const firstDay = new Date(year, month - 1, 1);
+            const lastDay = new Date(year, month, 0);
+            
+            reportTitle = `Monthly Report — ${firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+            dateRangeDisplay = firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            
+            const numDays = lastDay.getDate();
+            for (let i = 1; i <= numDays; i++) {
+                const d = new Date(year, month - 1, i);
+                const dateStr = d.toISOString().split('T')[0];
+                daysToInclude.push({
+                    dateStr,
+                    label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                });
+            }
+        }
+        
+        const reportRowsData = [];
+        daysToInclude.forEach(day => {
+            const dayEntries = appData.entries[day.dateStr] || {};
             const totals = calculateTotals(dayEntries);
-            last7Days.push({
-                date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+            reportRowsData.push({
+                dateLabel: day.label,
+                dateStr: day.dateStr,
                 calories: Math.round(totals.calories),
                 protein: Math.round(totals.protein),
                 carbs: Math.round(totals.carbs),
                 fat: Math.round(totals.fat),
-                water: appData.water[dateStr] || 0
+                water: appData.water[day.dateStr] || 0
             });
-        }
-
-        // Build weight history rows
-        const weightRows = weights.slice(-10).map(w => {
-            const d = new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-            return `<tr><td>${d}</td><td>${w.weight} kg</td></tr>`;
-        }).join('');
-
-        // Build diary rows
-        const diaryRows = last7Days.map(d => `
+        });
+        
+        const diaryRows = reportRowsData.map(d => `
             <tr>
-                <td>${d.date}</td>
+                <td>${d.dateLabel}</td>
                 <td>${d.calories}</td>
                 <td>${d.protein}g</td>
                 <td>${d.carbs}g</td>
                 <td>${d.fat}g</td>
-                <td>${d.water}/8 🥤</td>
+                <td>${(d.water / 1000).toFixed(1)} L 🥤</td>
             </tr>
         `).join('');
-
-        // Calculate 7-day averages
+        
+        const count = reportRowsData.length || 1;
         const avg = {
-            calories: Math.round(last7Days.reduce((a, d) => a + d.calories, 0) / 7),
-            protein: Math.round(last7Days.reduce((a, d) => a + d.protein, 0) / 7),
-            carbs: Math.round(last7Days.reduce((a, d) => a + d.carbs, 0) / 7),
-            fat: Math.round(last7Days.reduce((a, d) => a + d.fat, 0) / 7)
+            calories: Math.round(reportRowsData.reduce((a, d) => a + d.calories, 0) / count),
+            protein: Math.round(reportRowsData.reduce((a, d) => a + d.protein, 0) / count),
+            carbs: Math.round(reportRowsData.reduce((a, d) => a + d.carbs, 0) / count),
+            fat: Math.round(reportRowsData.reduce((a, d) => a + d.fat, 0) / count)
         };
-
+        
+        let periodWeights = [];
+        if (periodType === 'day') {
+            const targetDate = new Date(daysToInclude[0].dateStr);
+            const matches = weights.filter(w => new Date(w.date) <= targetDate);
+            if (matches.length > 0) {
+                periodWeights.push(matches[matches.length - 1]);
+            }
+        } else {
+            const startDate = new Date(daysToInclude[0].dateStr + 'T00:00:00');
+            const endDate = new Date(daysToInclude[daysToInclude.length - 1].dateStr + 'T23:59:59');
+            periodWeights = weights.filter(w => {
+                const d = new Date(w.date);
+                return d >= startDate && d <= endDate;
+            });
+        }
+        
+        const weightRows = periodWeights.map(w => {
+            const d = new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            return `<tr><td>${d}</td><td>${w.weight} kg</td></tr>`;
+        }).join('');
+        
         const goalConfig = NutritionGoalsConfig[profile.goal] || NutritionGoalsConfig.maintain;
-
+        
         const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NutriTrack Report — ${today}</title>
+    <title>NutriTrack Report — ${dateRangeDisplay}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #fff; color: #1a1a1a; padding: 40px; max-width: 800px; margin: 0 auto;
+            background: linear-gradient(135deg, #121212 0%, #1a1a1a 100%);
+            color: #ffffff; padding: 40px 20px; min-height: 100vh;
             line-height: 1.6;
         }
-        .header { text-align: center; margin-bottom: 32px; border-bottom: 3px solid #00C853; padding-bottom: 24px; }
-        .header h1 { font-size: 28px; font-weight: 700; color: #1a1a1a; }
-        .header p { color: #666; font-size: 14px; margin-top: 4px; }
-        .section { margin-bottom: 28px; }
-        .section h2 { font-size: 18px; font-weight: 600; color: #00C853; margin-bottom: 12px;
-            border-bottom: 1px solid #e0e0e0; padding-bottom: 6px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .stat-card { background: #f7f7f7; border-radius: 10px; padding: 16px; text-align: center; }
-        .stat-card .label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
-        .stat-card .value { font-size: 24px; font-weight: 700; color: #1a1a1a; margin-top: 4px; }
-        .stat-card .unit { font-size: 12px; color: #888; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { background: #00C853; color: #fff; padding: 10px 12px; text-align: left; font-weight: 600; }
-        td { padding: 10px 12px; border-bottom: 1px solid #eee; }
-        tr:nth-child(even) td { background: #f9f9f9; }
-        .avg-row td { font-weight: 700; background: #e8f5e9 !important; }
-        .profile-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .profile-item { font-size: 13px; }
-        .profile-item span { font-weight: 600; }
-        .footer { text-align: center; margin-top: 32px; padding-top: 16px;
-            border-top: 1px solid #eee; color: #aaa; font-size: 11px; }
-        .print-btn { display: block; margin: 0 auto 24px; background: #00C853; color: #fff;
-            border: none; padding: 12px 32px; border-radius: 8px; font-size: 15px;
-            font-weight: 600; cursor: pointer; }
-        .print-btn:hover { background: #00b84a; }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #1e1e1e;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            border: 1px solid #333;
+        }
+        .header { 
+            text-align: center; 
+            margin-bottom: 40px; 
+            padding-bottom: 24px;
+            border-bottom: 2px solid #333;
+        }
+        .header h1 { 
+            font-size: 36px; 
+            font-weight: 800; 
+            background: linear-gradient(135deg, #06C167 0%, #0ee47a 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        .header p { 
+            color: #8e8e93; 
+            font-size: 16px; 
+            margin-top: 8px;
+            font-weight: 500;
+        }
+        .header .name {
+            font-size: 22px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+        .section { 
+            margin-bottom: 32px; 
+            background: #242424;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #333;
+        }
+        .section h2 { 
+            font-size: 20px; 
+            font-weight: 700; 
+            color: #06C167;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); 
+            gap: 16px; 
+        }
+        .stat-card { 
+            background: #1e1e1e;
+            border-radius: 12px; 
+            padding: 20px; 
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            border: 1px solid #333;
+        }
+        .stat-card .label { 
+            font-size: 12px; 
+            color: #8e8e93; 
+            text-transform: uppercase; 
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        .stat-card .value { 
+            font-size: 28px; 
+            font-weight: 800; 
+            color: #ffffff;
+            margin-top: 8px;
+        }
+        .stat-card .unit { 
+            font-size: 14px; 
+            color: #8e8e93;
+            font-weight: 500;
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            font-size: 14px;
+            background: #1e1e1e;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            border: 1px solid #333;
+        }
+        th { 
+            background: #242424;
+            color: #ffffff; 
+            padding: 14px 16px; 
+            text-align: left; 
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #333;
+        }
+        td { 
+            padding: 14px 16px; 
+            border-bottom: 1px solid #333;
+            color: #aeaeb2;
+        }
+        tr:nth-child(even) td { background: #242424; }
+        .avg-row td { 
+            font-weight: 700; 
+            background: rgba(6, 193, 103, 0.1) !important;
+            color: #06C167;
+        }
+        .profile-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+            gap: 16px; 
+        }
+        .profile-item { 
+            font-size: 14px;
+            background: #1e1e1e;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+        }
+        .profile-item span { 
+            font-weight: 700;
+            color: #06C167;
+        }
+        .footer { 
+            text-align: center; 
+            margin-top: 40px; 
+            padding-top: 24px;
+            border-top: 2px solid #333;
+            color: #8e8e93; 
+            font-size: 13px;
+        }
+        .print-btn { 
+            display: block; 
+            margin: 0 auto 32px; 
+            background: linear-gradient(135deg, #06C167 0%, #0ee47a 100%);
+            color: #000000;
+            border: none; 
+            padding: 14px 40px; 
+            border-radius: 50px; 
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(6, 193, 103, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .print-btn:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(6, 193, 103, 0.5);
+        }
         @media print {
             .print-btn { display: none !important; }
-            body { padding: 20px; }
+            body { 
+                background: #fff;
+                color: #000;
+                padding: 20px;
+            }
+            .container {
+                box-shadow: none;
+                padding: 20px;
+                border: none;
+                background: #fff;
+            }
+            .section {
+                background: #fff;
+                border: 1px solid #ccc;
+                color: #000;
+            }
+            .profile-item, .stat-card, table {
+                background: #fff;
+                border: 1px solid #ccc;
+                color: #000;
+            }
+            td {
+                color: #000;
+                border-bottom: 1px solid #ccc;
+            }
+            tr:nth-child(even) td { background: #fff; }
+            .header h1 {
+                color: #000;
+                background: none;
+                -webkit-text-fill-color: initial;
+            }
+            .profile-item span, .section h2 {
+                color: #000;
+            }
         }
     </style>
 </head>
 <body>
-    <button class="print-btn" onclick="window.print()">📄 Save as PDF / Print</button>
+    <div class="container">
+        <button class="print-btn" onclick="window.print()">📄 Save as PDF / Print</button>
 
-    <div class="header">
-        <h1>NutriTrack Report</h1>
-        <p>${fullName ? fullName + ' — ' : ''}Generated on ${today}</p>
-    </div>
-
-    <div class="section">
-        <h2>👤 Profile</h2>
-        <div class="profile-grid">
-            <div class="profile-item">Name: <span>${fullName || '-'}</span></div>
-            <div class="profile-item">Age: <span>${profile.age || '-'}</span></div>
-            <div class="profile-item">Weight: <span>${profile.weight ? profile.weight + ' kg' : '-'}</span></div>
-            <div class="profile-item">Height: <span>${profile.height ? profile.height + ' cm' : '-'}</span></div>
-            <div class="profile-item">Gender: <span>${profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : '-'}</span></div>
-            <div class="profile-item">Goal: <span>${goalConfig.label}</span></div>
-            <div class="profile-item">Activity: <span>${profile.activity || '-'}</span></div>
+        <div class="header">
+            <h1>NutriTrack Report</h1>
+            ${fullName ? `<div class="name">${fullName}</div>` : ''}
+            <p>${reportTitle}</p>
         </div>
-    </div>
 
-    <div class="section">
-        <h2>🎯 Daily Goals & Stats</h2>
-        <div class="grid">
-            <div class="stat-card">
-                <div class="label">BMR</div>
-                <div class="value">${recommended.bmr || '-'}<span class="unit"> kcal</span></div>
-            </div>
-            <div class="stat-card">
-                <div class="label">TDEE</div>
-                <div class="value">${recommended.tdee || '-'}<span class="unit"> kcal</span></div>
-            </div>
-            <div class="stat-card">
-                <div class="label">Calorie Target</div>
-                <div class="value">${goals.calories || '-'}<span class="unit"> kcal</span></div>
-            </div>
-            <div class="stat-card">
-                <div class="label">Protein Target</div>
-                <div class="value">${goals.protein || '-'}<span class="unit"> g</span></div>
+        <div class="section">
+            <h2>👤 Profile</h2>
+            <div class="profile-grid">
+                <div class="profile-item">Name: <span>${fullName || '-'}</span></div>
+                <div class="profile-item">Age: <span>${profile.age || '-'}</span></div>
+                <div class="profile-item">Weight: <span>${profile.weight ? Math.round(profile.weight * 10) / 10 + ' kg' : '-'}</span></div>
+                <div class="profile-item">Height: <span>${profile.height ? Math.round(profile.height) + ' cm' : '-'}</span></div>
+                <div class="profile-item">Gender: <span>${profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : '-'}</span></div>
+                <div class="profile-item">Goal: <span>${goalConfig.label}</span></div>
+                <div class="profile-item">Activity: <span>${profile.activity || '-'}</span></div>
             </div>
         </div>
-    </div>
 
-    <div class="section">
-        <h2>📊 Last 7 Days — Nutrition Log</h2>
-        <table>
-            <thead>
-                <tr><th>Date</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Water</th></tr>
-            </thead>
-            <tbody>
-                ${diaryRows}
-                <tr class="avg-row">
-                    <td>7-Day Avg</td>
-                    <td>${avg.calories}</td>
-                    <td>${avg.protein}g</td>
-                    <td>${avg.carbs}g</td>
-                    <td>${avg.fat}g</td>
-                    <td>—</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
+        <div class="section">
+            <h2>🎯 Daily Goals & Stats</h2>
+            <div class="grid">
+                <div class="stat-card">
+                    <div class="label">BMR</div>
+                    <div class="value">${recommended.bmr || '-'}<span class="unit"> kcal</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">TDEE</div>
+                    <div class="value">${recommended.tdee || '-'}<span class="unit"> kcal</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Calorie Target</div>
+                    <div class="value">${goals.calories || '-'}<span class="unit"> kcal</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Protein Target</div>
+                    <div class="value">${goals.protein || '-'}<span class="unit"> g</span></div>
+                </div>
+            </div>
+        </div>
 
-    ${weights.length > 0 ? `
-    <div class="section">
-        <h2>⚖️ Weight History (Last 10)</h2>
-        <table>
-            <thead><tr><th>Date</th><th>Weight</th></tr></thead>
-            <tbody>${weightRows}</tbody>
-        </table>
-    </div>` : ''}
+        <div class="section">
+            <h2>📊 Nutrition Log</h2>
+            <table>
+                <thead>
+                    <tr><th>Date</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Water</th></tr>
+                </thead>
+                <tbody>
+                    ${diaryRows}
+                    <tr class="avg-row">
+                        <td>Average</td>
+                        <td>${avg.calories}</td>
+                        <td>${avg.protein}g</td>
+                        <td>${avg.carbs}g</td>
+                        <td>${avg.fat}g</td>
+                        <td>—</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-    <div class="footer">
-        <p>NutriTrack — Free Macro & Calorie Tracker</p>
-        <p>This report was auto-generated. Data accuracy depends on user input.</p>
+        ${periodWeights.length > 0 ? `
+        <div class="section">
+            <h2>⚖️ Weight History</h2>
+            <table>
+                <thead><tr><th>Date</th><th>Weight</th></tr></thead>
+                <tbody>${weightRows}</tbody>
+            </table>
+        </div>` : ''}
+
+        <div class="footer">
+            <p>NutriTrack — Free Macro & Calorie Tracker</p>
+            <p>This report was auto-generated. Data accuracy depends on user input.</p>
+        </div>
     </div>
 </body>
 </html>`;
-
-        const reportWindow = window.open('', '_blank');
-        reportWindow.document.write(html);
-        reportWindow.document.close();
+        
+        printReportHTML(html);
         showToast('Report generated! 📄');
     } catch (err) {
         showToast('Failed to generate report.');
         console.error(err);
     } finally {
-        btn.classList.remove('btn-loading');
+        if (btn) btn.classList.remove('btn-loading');
     }
 }
 
@@ -1127,6 +1829,7 @@ async function clearAllData() {
                 entries: {},
                 weights: [],
                 water: {},
+                steps: {},
                 currentDate: new Date().toISOString().split('T')[0]
             };
             await saveData();
@@ -1156,6 +1859,552 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
         if (e.target === modal) modal.classList.remove('active');
     });
 });
+
+// ==================== INLINE EDITING ====================
+
+let editingField = null;
+
+function toggleInlineEdit(fieldId) {
+    const input = document.getElementById(fieldId);
+    const wrapper = input.parentElement;
+    const editBtn = wrapper.querySelector('.inline-edit-btn');
+    const saveBtn = wrapper.querySelector('.inline-save-btn');
+    
+    if (editingField && editingField !== fieldId) {
+        cancelInlineEdit(editingField);
+    }
+    
+    input.readOnly = false;
+    input.focus();
+    editBtn.classList.add('hidden');
+    saveBtn.classList.remove('hidden');
+    editingField = fieldId;
+    
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            saveInlineEdit(fieldId);
+        } else if (e.key === 'Escape') {
+            cancelInlineEdit(fieldId);
+        }
+    }, { once: true });
+}
+
+function saveInlineEdit(fieldId) {
+    const input = document.getElementById(fieldId);
+    const wrapper = input.parentElement;
+    const editBtn = wrapper.querySelector('.inline-edit-btn');
+    const saveBtn = wrapper.querySelector('.inline-save-btn');
+    
+    const value = input.value.trim();
+    if (value.length > 50) {
+        showError(fieldId, 'Name must be 50 characters or less');
+        return;
+    }
+    
+    clearError(fieldId);
+    
+    input.readOnly = true;
+    editBtn.classList.remove('hidden');
+    saveBtn.classList.add('hidden');
+    editingField = null;
+    
+    saveProfile();
+}
+
+function cancelInlineEdit(fieldId) {
+    const input = document.getElementById(fieldId);
+    const wrapper = input.parentElement;
+    const editBtn = wrapper.querySelector('.inline-edit-btn');
+    const saveBtn = wrapper.querySelector('.inline-save-btn');
+    
+    if (fieldId === 'userFirstName') {
+        input.value = appData.profile.firstName || '';
+    } else if (fieldId === 'userLastName') {
+        input.value = appData.profile.lastName || '';
+    }
+    
+    input.readOnly = true;
+    editBtn.classList.remove('hidden');
+    saveBtn.classList.add('hidden');
+    editingField = null;
+}
+
+// ==================== UNIT SYSTEM TOGGLE ====================
+
+function setWeightUnit(unit) {
+    if (currentWeightUnit === unit) return;
+    
+    const weightInput = document.getElementById('userWeight');
+    let weight = parseFloat(weightInput.value) || 0;
+    
+    if (unit === 'lb') {
+        weight = weight * 2.20462;
+        document.getElementById('weightBtnKg').classList.remove('active');
+        document.getElementById('weightBtnLb').classList.add('active');
+    } else {
+        weight = weight / 2.20462;
+        document.getElementById('weightBtnKg').classList.add('active');
+        document.getElementById('weightBtnLb').classList.remove('active');
+    }
+    
+    weightInput.value = weight ? Math.round(weight * 10) / 10 : '';
+    currentWeightUnit = unit;
+    
+    if (appData.profile) {
+        appData.profile.weightUnit = unit;
+        saveData();
+        initCharts();
+    }
+}
+
+function setHeightUnit(unit) {
+    if (currentHeightUnit === unit) return;
+    
+    const container = document.getElementById('heightInputContainer');
+    
+    let cm = 0;
+    if (currentHeightUnit === 'cm') {
+        const heightInput = document.getElementById('userHeight');
+        cm = parseFloat(heightInput ? heightInput.value : 0) || 0;
+    } else {
+        const ftInput = document.getElementById('userHeightFt');
+        const inInput = document.getElementById('userHeightIn');
+        const ft = parseFloat(ftInput ? ftInput.value : 0) || 0;
+        const inch = parseFloat(inInput ? inInput.value : 0) || 0;
+        cm = (ft * 12 + inch) * 2.54;
+    }
+    
+    if (unit === 'ft') {
+        document.getElementById('heightBtnCm').classList.remove('active');
+        document.getElementById('heightBtnFt').classList.add('active');
+        
+        const totalInches = cm / 2.54;
+        let ft = Math.floor(totalInches / 12);
+        let inch = Math.round(totalInches % 12);
+        if (inch === 12) {
+            ft += 1;
+            inch = 0;
+        }
+        
+        container.innerHTML = `
+            <div class="height-double-input">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+            </div>
+        `;
+        
+        document.getElementById('userHeightFt').value = cm ? ft : '';
+        document.getElementById('userHeightIn').value = cm ? inch : '';
+    } else {
+        document.getElementById('heightBtnCm').classList.add('active');
+        document.getElementById('heightBtnFt').classList.remove('active');
+        
+        container.innerHTML = `
+            <input type="number" class="form-input" id="userHeight" placeholder="Height" oninput="saveProfile()">
+        `;
+        
+        document.getElementById('userHeight').value = cm ? Math.round(cm * 10) / 10 : '';
+    }
+    
+    currentHeightUnit = unit;
+    if (appData.profile) {
+        appData.profile.heightUnit = unit;
+        saveData();
+    }
+}
+
+function setOnboardWeightUnit(unit) {
+    if (onboardWeightUnit === unit) return;
+    
+    const weightInput = document.getElementById('onboardWeight');
+    let weight = parseFloat(weightInput.value) || 0;
+    
+    if (unit === 'lb') {
+        weight = weight * 2.20462;
+        document.getElementById('onboardWeightBtnKg').classList.remove('active');
+        document.getElementById('onboardWeightBtnLb').classList.add('active');
+    } else {
+        weight = weight / 2.20462;
+        document.getElementById('onboardWeightBtnKg').classList.add('active');
+        document.getElementById('onboardWeightBtnLb').classList.remove('active');
+    }
+    
+    weightInput.value = weight ? Math.round(weight * 10) / 10 : '';
+    onboardWeightUnit = unit;
+}
+
+function setOnboardHeightUnit(unit) {
+    if (onboardHeightUnit === unit) return;
+    
+    const container = document.getElementById('onboardHeightInputContainer');
+    
+    let cm = 0;
+    if (onboardHeightUnit === 'cm') {
+        const heightInput = document.getElementById('onboardHeight');
+        cm = parseFloat(heightInput ? heightInput.value : 0) || 0;
+    } else {
+        const ftInput = document.getElementById('onboardHeightFt');
+        const inInput = document.getElementById('onboardHeightIn');
+        const ft = parseFloat(ftInput ? ftInput.value : 0) || 0;
+        const inch = parseFloat(inInput ? inInput.value : 0) || 0;
+        cm = (ft * 12 + inch) * 2.54;
+    }
+    
+    if (unit === 'ft') {
+        document.getElementById('onboardHeightBtnCm').classList.remove('active');
+        document.getElementById('onboardHeightBtnFt').classList.add('active');
+        
+        const totalInches = cm / 2.54;
+        let ft = Math.floor(totalInches / 12);
+        let inch = Math.round(totalInches % 12);
+        if (inch === 12) {
+            ft += 1;
+            inch = 0;
+        }
+        
+        container.innerHTML = `
+            <div class="height-double-input">
+                <input type="number" class="form-input" id="onboardHeightFt" placeholder="ft" min="1" max="8">
+                <input type="number" class="form-input" id="onboardHeightIn" placeholder="in" min="0" max="11">
+            </div>
+        `;
+        
+        document.getElementById('onboardHeightFt').value = cm ? ft : '';
+        document.getElementById('onboardHeightIn').value = cm ? inch : '';
+    } else {
+        document.getElementById('onboardHeightBtnCm').classList.add('active');
+        document.getElementById('onboardHeightBtnFt').classList.remove('active');
+        
+        container.innerHTML = `
+            <input type="number" class="form-input" id="onboardHeight" placeholder="Height">
+        `;
+        
+        document.getElementById('onboardHeight').value = cm ? Math.round(cm * 10) / 10 : '';
+    }
+    
+    onboardHeightUnit = unit;
+}
+
+// ==================== VALIDATION ====================
+
+function showError(fieldId, message) {
+    const errorDiv = document.getElementById(fieldId + '-error');
+    if (errorDiv) {
+        errorDiv.textContent = message;
+        errorDiv.classList.add('show');
+    }
+}
+
+function clearError(fieldId) {
+    const errorDiv = document.getElementById(fieldId + '-error');
+    if (errorDiv) {
+        errorDiv.textContent = '';
+        errorDiv.classList.remove('show');
+    }
+}
+
+function validateProfile() {
+    let isValid = true;
+    
+    clearError('userAge');
+    clearError('userWeight');
+    clearError('userHeight');
+    clearError('userGender');
+    clearError('userActivity');
+    clearError('userGoal');
+    clearError('userWeeklyTarget');
+    
+    const ageVal = document.getElementById('userAge').value;
+    if (ageVal !== '') {
+        const age = parseInt(ageVal);
+        if (isNaN(age) || age < 10 || age > 120) {
+            showError('userAge', 'Age must be between 10 and 120');
+            isValid = false;
+        }
+    }
+    
+    const weightVal = document.getElementById('userWeight').value;
+    if (weightVal !== '') {
+        const weight = parseFloat(weightVal);
+        if (currentWeightUnit === 'lb') {
+            if (isNaN(weight) || weight < 44 || weight > 660) {
+                showError('userWeight', 'Weight must be between 44 and 660 lbs');
+                isValid = false;
+            }
+        } else {
+            if (isNaN(weight) || weight < 20 || weight > 300) {
+                showError('userWeight', 'Weight must be between 20 and 300 kg');
+                isValid = false;
+            }
+        }
+    }
+    
+    if (currentHeightUnit === 'ft') {
+        const ftInput = document.getElementById('userHeightFt');
+        const inInput = document.getElementById('userHeightIn');
+        const ftVal = ftInput ? ftInput.value : '';
+        const inVal = inInput ? inInput.value : '';
+        if (ftVal !== '' || inVal !== '') {
+            const ft = parseFloat(ftVal) || 0;
+            const inch = parseFloat(inVal) || 0;
+            const totalInches = ft * 12 + inch;
+            if (totalInches < 19.68 || totalInches > 98.42) {
+                showError('userHeight', 'Height must be between 1\'8" and 8\'2"');
+                isValid = false;
+            }
+        }
+    } else {
+        const heightInput = document.getElementById('userHeight');
+        const heightVal = heightInput ? heightInput.value : '';
+        if (heightVal !== '') {
+            const height = parseFloat(heightVal);
+            if (isNaN(height) || height < 50 || height > 250) {
+                showError('userHeight', 'Height must be between 50 and 250 cm');
+                isValid = false;
+            }
+        }
+    }
+    
+    return isValid;
+}
+
+// ==================== ONBOARDING FLOW ====================
+
+function showOnboarding() {
+    const modal = document.getElementById('onboardingModal');
+    modal.classList.add('active');
+    
+    document.getElementById('onboardAge').value = '';
+    document.getElementById('onboardWeight').value = '';
+    onboardWeightUnit = 'kg';
+    onboardHeightUnit = 'cm';
+    document.getElementById('onboardWeightBtnKg').classList.add('active');
+    document.getElementById('onboardWeightBtnLb').classList.remove('active');
+    document.getElementById('onboardHeightBtnCm').classList.add('active');
+    document.getElementById('onboardHeightBtnFt').classList.remove('active');
+    
+    const container = document.getElementById('onboardHeightInputContainer');
+    container.innerHTML = `
+        <input type="number" class="form-input" id="onboardHeight" placeholder="Height">
+    `;
+    
+    document.getElementById('onboardGender').value = '';
+    document.getElementById('onboardActivity').value = '';
+    document.getElementById('onboardGoal').value = '';
+    
+    const targetSelect = document.getElementById('onboardWeeklyTarget');
+    if (targetSelect) {
+        targetSelect.innerHTML = '<option value="" disabled selected>Select...</option>';
+    }
+    
+    document.getElementById('onboardGoal').addEventListener('change', (e) => {
+        updateWeeklyTargetOptions(e.target.value, null, 'onboardWeeklyTarget');
+    });
+}
+
+function closeOnboarding() {
+    const modal = document.getElementById('onboardingModal');
+    modal.classList.remove('active');
+}
+
+async function saveOnboarding() {
+    const firstName = (document.getElementById('onboardFirstName').value || '').trim();
+    const lastName = (document.getElementById('onboardLastName').value || '').trim();
+    const ageInput = document.getElementById('onboardAge').value;
+    const weightInput = document.getElementById('onboardWeight').value;
+    const gender = document.getElementById('onboardGender').value;
+    const activityInput = document.getElementById('onboardActivity').value;
+    const goal = document.getElementById('onboardGoal').value;
+    const weeklyTarget = document.getElementById('onboardWeeklyTarget').value;
+    
+    const weightUnit = onboardWeightUnit;
+    const heightUnit = onboardHeightUnit;
+    
+    if (!gender || !activityInput || !goal || !weeklyTarget) {
+        showToast('Please select Gender, Activity, Goal, and Weekly Target');
+        return;
+    }
+    
+    const age = ageInput !== '' ? parseInt(ageInput) : null;
+    let weight = weightInput !== '' ? parseFloat(weightInput) : null;
+    let height = null;
+    
+    if (weightUnit === 'lb' && weight !== null) {
+        weight = weight / 2.20462;
+    }
+    
+    if (heightUnit === 'ft') {
+        const ftVal = document.getElementById('onboardHeightFt') ? document.getElementById('onboardHeightFt').value : '';
+        const inVal = document.getElementById('onboardHeightIn') ? document.getElementById('onboardHeightIn').value : '';
+        if (ftVal !== '' || inVal !== '') {
+            const ft = parseFloat(ftVal) || 0;
+            const inch = parseFloat(inVal) || 0;
+            height = (ft * 12 + inch) * 2.54;
+        }
+    } else {
+        const heightVal = document.getElementById('onboardHeight') ? document.getElementById('onboardHeight').value : '';
+        if (heightVal !== '') height = parseFloat(heightVal);
+    }
+    
+    appData.profile = {
+        firstName,
+        lastName,
+        age,
+        weight,
+        height,
+        gender,
+        activity: parseFloat(activityInput),
+        goal,
+        weeklyTarget,
+        weightUnit,
+        heightUnit
+    };
+    
+    if (age && weight && height) {
+        const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
+        appData.recommendedGoals = calculations;
+        appData.goals = {
+            calories: calculations.calories,
+            protein: calculations.protein,
+            carbs: calculations.carbs,
+            fat: calculations.fat
+        };
+    }
+    
+    await saveData();
+    
+    // Sync to profile UI
+    document.getElementById('userFirstName').value = firstName || '';
+    document.getElementById('userLastName').value = lastName || '';
+    document.getElementById('userAge').value = age !== null ? age : '';
+    
+    currentWeightUnit = weightUnit;
+    if (weightUnit === 'lb') {
+        document.getElementById('weightBtnKg').classList.remove('active');
+        document.getElementById('weightBtnLb').classList.add('active');
+    } else {
+        document.getElementById('weightBtnKg').classList.add('active');
+        document.getElementById('weightBtnLb').classList.remove('active');
+    }
+    
+    currentHeightUnit = heightUnit;
+    if (heightUnit === 'ft') {
+        document.getElementById('heightBtnCm').classList.remove('active');
+        document.getElementById('heightBtnFt').classList.add('active');
+    } else {
+        document.getElementById('heightBtnCm').classList.add('active');
+        document.getElementById('heightBtnFt').classList.remove('active');
+    }
+    
+    const userWeightInput = document.getElementById('userWeight');
+    const heightContainer = document.getElementById('heightInputContainer');
+    
+    let displayWeight = weight;
+    if (weightUnit === 'lb' && displayWeight) displayWeight = displayWeight * 2.20462;
+    userWeightInput.value = displayWeight ? Math.round(displayWeight * 10) / 10 : '';
+    
+    if (heightUnit === 'ft') {
+        heightContainer.innerHTML = `
+            <div class="height-double-input">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+            </div>
+        `;
+        if (height) {
+            const totalInches = height / 2.54;
+            let ft = Math.floor(totalInches / 12);
+            let inch = Math.round(totalInches % 12);
+            if (inch === 12) {
+                ft += 1;
+                inch = 0;
+            }
+            document.getElementById('userHeightFt').value = ft;
+            document.getElementById('userHeightIn').value = inch;
+        }
+    } else {
+        heightContainer.innerHTML = `
+            <input type="number" class="form-input" id="userHeight" placeholder="Height" oninput="saveProfile()">
+        `;
+        if (height) {
+            document.getElementById('userHeight').value = Math.round(height * 10) / 10;
+        }
+    }
+    
+    document.getElementById('userGender').value = gender;
+    document.getElementById('userActivity').value = activityInput;
+    document.getElementById('userGoal').value = goal;
+    updateWeeklyTargetOptions(goal, weeklyTarget);
+    
+    if (appData.goals.calories) {
+        document.getElementById('goalCalories').value = appData.goals.calories;
+        document.getElementById('goalProtein').value = appData.goals.protein;
+        document.getElementById('goalCarbs').value = appData.goals.carbs;
+        document.getElementById('goalFat').value = appData.goals.fat;
+    }
+    
+    const weightInputProg = document.getElementById('weightInput');
+    if (weightInputProg) {
+        weightInputProg.placeholder = weightUnit === 'lb' ? 'Enter weight (lb)' : 'Enter weight (kg)';
+    }
+
+    updateGreeting();
+    closeOnboarding();
+    initCharts();
+    showToast('Profile saved!');
+}
+
+// ==================== EXPORT MODAL ACTIONS ====================
+
+function openExportModal() {
+    document.getElementById('exportModal').classList.add('active');
+    
+    const todayStr = appData.currentDate || new Date().toISOString().split('T')[0];
+    document.getElementById('exportDateVal').value = todayStr;
+    document.getElementById('exportWeekVal').value = todayStr;
+    
+    const currentMonth = todayStr.substring(0, 7); // "YYYY-MM"
+    document.getElementById('exportMonthVal').value = currentMonth;
+    
+    document.getElementById('exportPeriodType').value = 'week';
+    toggleExportPeriodFields();
+}
+
+function toggleExportPeriodFields() {
+    const periodType = document.getElementById('exportPeriodType').value;
+    document.getElementById('exportDateGroup').style.display = periodType === 'day' ? 'block' : 'none';
+    document.getElementById('exportWeekGroup').style.display = periodType === 'week' ? 'block' : 'none';
+    document.getElementById('exportMonthGroup').style.display = periodType === 'month' ? 'block' : 'none';
+}
+
+function triggerPDFExport() {
+    closeModal('exportModal');
+    exportReport();
+}
+
+function printReportHTML(html) {
+    let iframe = document.getElementById('printIframe');
+    if (!iframe) {
+        iframe = document.createElement('iframe');
+        iframe.id = 'printIframe';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = 'none';
+        document.body.appendChild(iframe);
+    }
+    
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    
+    setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+    }, 300);
+}
 
 function togglePasswordVisibility() {
     const passwordInput = document.getElementById('authPassword');

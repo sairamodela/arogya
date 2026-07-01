@@ -14,15 +14,16 @@ function initWeightChart() {
     if (weightChartInstance) weightChartInstance.destroy();
 
     const weights = appData.weights.slice(-30); // Last 30 entries
+    const sys = (appData.profile && appData.profile.weightUnit) || 'kg';
     const labels = weights.map(w => new Date(w.date).toLocaleDateString('en', { month: 'short', day: 'numeric' }));
-    const data = weights.map(w => w.weight);
+    const data = weights.map(w => sys === 'lb' ? w.weight * 2.20462 : w.weight);
 
     weightChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels,
             datasets: [{
-                label: 'Weight (kg)',
+                label: sys === 'lb' ? 'Weight (lb)' : 'Weight (kg)',
                 data,
                 borderColor: '#06C167',
                 backgroundColor: 'rgba(6, 193, 103, 0.1)',
