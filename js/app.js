@@ -78,7 +78,7 @@ async function handleAuthSubmit(event) {
     try {
         if (currentAuthMode === 'login') {
             await signInUser(email, password);
-            showToast('Logged in! 👋');
+            showToast('Logged in');
             checkAuthStatus();
         } else {
             const firstName = (document.getElementById('authFirstName').value || '').trim();
@@ -89,7 +89,7 @@ async function handleAuthSubmit(event) {
             }
 
             await signUpUser(email, password, firstName, lastName);
-            showToast('Account created! Please sign in. 🎉');
+            showToast('Account created. Please sign in.');
             switchAuthTab('login');
             document.getElementById('authEmail').value = email;
         }
@@ -102,7 +102,12 @@ async function handleAuthSubmit(event) {
 }
 
 async function handleLogout() {
-    if (confirm('Are you sure you want to log out?')) {
+    showConfirm({
+        title: 'Log out?',
+        message: 'You will need to sign in again to continue tracking.',
+        confirmText: 'Log Out',
+        type: 'danger',
+        onConfirm: async () => {
         const btn = document.getElementById('btnLogout');
         btn.classList.add('btn-loading');
         try {
@@ -115,7 +120,8 @@ async function handleLogout() {
         } finally {
             btn.classList.remove('btn-loading');
         }
-    }
+        }
+    });
 }
 
 async function checkAuthStatus() {
@@ -138,7 +144,7 @@ async function checkAuthStatus() {
             fabBtn.classList.add('hidden');
         }
         
-        document.getElementById('profileEmailDisplay').textContent = `Logged in as: ${user.email}`;
+        setProfileEmailDisplay(user.email);
 
         // Backwards compat for name fields
         if (!appData.profile.firstName) appData.profile.firstName = '';
@@ -222,8 +228,8 @@ async function checkAuthStatus() {
             if (hUnit === 'ft') {
                 heightContainer.innerHTML = `
                     <div class="height-double-input">
-                        <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                        <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                        <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                        <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
                     </div>
                 `;
                 if (cm) {
@@ -292,12 +298,7 @@ async function checkAuthStatus() {
         }
 
         // Toggle Calculate Button
-        const calcBtn = document.getElementById('btnCalculateRecs');
-        if (appData.profile && appData.profile.age && appData.profile.weight && appData.profile.height) {
-            calcBtn.disabled = false;
-        } else {
-            calcBtn.disabled = true;
-        }
+        updateCalculateButtonState();
 
         setupDateStrip();
         updateDashboard();
@@ -318,10 +319,21 @@ async function checkAuthStatus() {
 // ==================== NAVIGATION ====================
 
 function switchPage(page, navItem) {
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const nextPage = document.getElementById(`page-${page}`);
+    const currentPage = document.querySelector('.page.active');
+    if (!nextPage || currentPage === nextPage) return;
+
+    if (currentPage) {
+        currentPage.classList.add('page-exiting');
+    }
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
 
-    document.getElementById(`page-${page}`).classList.add('active');
+    setTimeout(() => {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active', 'page-exiting', 'page-entering'));
+        nextPage.classList.add('active', 'page-entering');
+        setTimeout(() => nextPage.classList.remove('page-entering'), 260);
+    }, currentPage ? 120 : 0);
+
     if (navItem) navItem.classList.add('active');
 
     // Show/hide FAB using .hidden class
@@ -333,7 +345,7 @@ function switchPage(page, navItem) {
     }
 
     if (page === 'progress') {
-        setTimeout(initCharts, 100);
+        setTimeout(initCharts, 260);
     }
 }
 
@@ -400,7 +412,7 @@ function updateGreeting() {
 
     const firstName = (appData.profile && appData.profile.firstName) || '';
     if (firstName) {
-        el.textContent = `${timeGreeting}, ${firstName} 👋`;
+        el.textContent = `${timeGreeting}, ${firstName}`;
     } else {
         el.textContent = timeGreeting;
     }
@@ -468,15 +480,23 @@ function updateDashboard() {
             appData.profile.weight
         );
     }
-    const activityBurn = bmr ? Math.round(bmr * (appData.profile.activity - 1)) : 0;
-    const net = bmr ? Math.round(totals.calories - bmr - activityBurn) : 0;
+    const todaySteps = (appData.steps && appData.steps[appData.currentDate]) || { count: 0, pace: 'normal' };
+    const stepStats = NutritionCalculator.calculateStepsStats(
+        todaySteps.count || 0,
+        todaySteps.pace || 'normal',
+        appData.profile && appData.profile.height,
+        appData.profile && appData.profile.weight,
+        appData.profile && appData.profile.gender
+    );
+    const exerciseBurn = stepStats.isProfileComplete ? stepStats.calories : 0;
+    const net = Math.round(totals.calories - exerciseBurn);
 
     document.getElementById('statMeals').textContent = mealCount;
     document.getElementById('statItems').textContent = itemCount;
-    document.getElementById('statBurn').textContent = bmr ? Math.round(bmr + activityBurn).toLocaleString() : '-';
+    document.getElementById('statBurn').textContent = exerciseBurn ? exerciseBurn.toLocaleString() : '0';
 
     const netEl = document.getElementById('statNet');
-    if (bmr) {
+    if (goalCalories || exerciseBurn || totals.calories) {
         netEl.textContent = net > 0 ? '+' + net.toLocaleString() : net.toLocaleString();
         const userGoal = appData.profile && appData.profile.goal;
         if (userGoal === 'lose') {
@@ -618,7 +638,7 @@ async function saveWaterGoalOverride() {
     
     document.getElementById('waterTargetEditor').style.display = 'none';
     renderWater();
-    showToast('Custom water target saved! 🎯');
+    showToast('Custom water target saved');
 }
 
 async function resetWaterGoalToRecommended() {
@@ -628,7 +648,7 @@ async function resetWaterGoalToRecommended() {
     
     document.getElementById('waterTargetEditor').style.display = 'none';
     renderWater();
-    showToast('Restored recommended water goal 💧');
+    showToast('Restored recommended water goal');
 }
 
 async function addWaterAmount(amount) {
@@ -652,7 +672,7 @@ async function addWaterAmount(amount) {
     
     await saveData();
     renderWater();
-    showToast(`Logged +${amount} mL! 💧`);
+    showToast(`Logged +${amount} mL`);
 }
 
 async function undoLastWater() {
@@ -672,18 +692,24 @@ async function undoLastWater() {
     
     await saveData();
     renderWater();
-    showToast('Last drink undone! ↩️');
+    showToast('Last drink undone');
 }
 
 async function resetWaterToday() {
-    if (confirm('Are you sure you want to reset today\'s water intake?')) {
+    showConfirm({
+        title: 'Reset water?',
+        message: 'This will clear today\'s logged water intake.',
+        confirmText: 'Reset Water',
+        type: 'danger',
+        onConfirm: async () => {
         appData.water[appData.currentDate] = 0;
         waterHistory = waterHistory.filter(h => h.date !== appData.currentDate);
         
         await saveData();
         renderWater();
-        showToast('Water intake reset today 🗑️');
-    }
+        showToast('Water intake reset today');
+        }
+    });
 }
 
 // ==================== STEPS ====================
@@ -697,6 +723,48 @@ function parseStepsNumber(value) {
 
 function formatStepsNumber(value) {
     return Math.round(Number(value) || 0).toLocaleString();
+}
+
+function formatStepsInputValue(input) {
+    if (!input) return NaN;
+
+    const rawValue = String(input.value || '');
+    const caretPosition = input.selectionStart ?? rawValue.length;
+    const digitsBeforeCaret = rawValue.slice(0, caretPosition).replace(/\D/g, '').length;
+    const digits = rawValue.replace(/\D/g, '');
+
+    if (!digits) {
+        input.value = '';
+        syncStepsFieldWidth(input);
+        return NaN;
+    }
+
+    const formattedValue = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    input.value = formattedValue;
+
+    let nextCaretPosition = formattedValue.length;
+    if (document.activeElement === input) {
+        let seenDigits = 0;
+        nextCaretPosition = 0;
+        while (nextCaretPosition < formattedValue.length && seenDigits < digitsBeforeCaret) {
+            if (/\d/.test(formattedValue[nextCaretPosition])) seenDigits += 1;
+            nextCaretPosition += 1;
+        }
+        try {
+            input.setSelectionRange(nextCaretPosition, nextCaretPosition);
+        } catch (err) {
+            // Some mobile keyboards can reject selection updates during composition.
+        }
+    }
+
+    syncStepsFieldWidth(input);
+    return Number(digits);
+}
+
+function syncStepsFieldWidth(input) {
+    if (!input) return;
+    const visibleLength = Math.max(1, String(input.value || '0').length);
+    input.parentElement.style.setProperty('--steps-value-width', `${visibleLength + 0.5}ch`);
 }
 
 function formatWalkingTime(hours) {
@@ -716,8 +784,13 @@ function animateStepsCounter(targetVal) {
     const startVal = lastRenderedStepsCount !== null ? lastRenderedStepsCount : 0;
     lastRenderedStepsCount = targetVal;
 
-    if (startVal === targetVal || document.activeElement === el) {
+    if (document.activeElement === el || !el.readOnly) {
+        return;
+    }
+
+    if (startVal === targetVal) {
         el.value = formatStepsNumber(targetVal);
+        syncStepsFieldWidth(el);
         return;
     }
 
@@ -730,10 +803,12 @@ function animateStepsCounter(targetVal) {
         const ease = 1 - Math.pow(1 - progress, 3);
         const current = Math.round(startVal + (targetVal - startVal) * ease);
         el.value = formatStepsNumber(current);
+        syncStepsFieldWidth(el);
         if (progress < 1) {
             requestAnimationFrame(update);
         } else {
             el.value = formatStepsNumber(targetVal);
+            syncStepsFieldWidth(el);
         }
     }
 
@@ -765,9 +840,15 @@ function renderSteps() {
     appData.steps[appData.currentDate] = dayData;
     animateStepsCounter(count);
 
-    document.getElementById('stepsTargetInput').value = formatStepsNumber(target);
-    document.getElementById('stepsCountSummary').textContent = formatStepsNumber(count);
-
+    const targetInput = document.getElementById('stepsTargetInput');
+    const targetDisplay = document.getElementById('stepsTargetDisplay');
+    if (targetDisplay) {
+        targetDisplay.textContent = formatStepsNumber(target);
+    }
+    if (targetInput && targetInput.readOnly) {
+        targetInput.value = formatStepsNumber(target);
+        syncStepsFieldWidth(targetInput);
+    }
     const rawPercent = target > 0 ? Math.round((count / target) * 100) : 0;
     const fillPercent = Math.min(rawPercent, 100);
     const progressFill = document.getElementById('stepsProgressBarFill');
@@ -831,8 +912,73 @@ async function saveStepsCountDirect(input) {
     renderSteps();
 }
 
+function getStepsFieldInput(type) {
+    return document.getElementById(type === 'target' ? 'stepsTargetInput' : 'stepsCountInput');
+}
+
+function beginStepsFieldEdit(type) {
+    const input = getStepsFieldInput(type);
+    if (!input || !input.readOnly) return;
+
+    const field = input.parentElement;
+    input.dataset.previousValue = input.value;
+    input.dataset.editType = type;
+    input.readOnly = false;
+    formatStepsInputValue(input);
+    if (field) field.classList.add('editing');
+    syncStepsFieldWidth(input);
+    input.focus();
+    input.select();
+}
+
+async function finishStepsFieldEdit(type, shouldSave = true) {
+    const input = getStepsFieldInput(type);
+    if (!input || input.readOnly) return;
+
+    if (!shouldSave) {
+        const previousValue = input.dataset.previousValue || input.value;
+        const previousNumber = parseStepsNumber(previousValue);
+        if (Number.isFinite(previousNumber)) {
+            migrateStepsData();
+            const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+            if (type === 'target') {
+                dayData.target = Math.round(previousNumber);
+            } else {
+                dayData.count = Math.round(previousNumber);
+            }
+            appData.steps[appData.currentDate] = dayData;
+        }
+        input.value = previousValue;
+        input.readOnly = true;
+        if (input.parentElement) input.parentElement.classList.remove('editing');
+        syncStepsFieldWidth(input);
+        renderSteps();
+        return;
+    }
+
+    input.readOnly = true;
+    if (type === 'target') {
+        await saveStepsTargetDirect(input);
+    } else {
+        await saveStepsCountDirect(input);
+    }
+    if (input.parentElement) input.parentElement.classList.remove('editing');
+    syncStepsFieldWidth(input);
+}
+
+function handleStepsFieldKeydown(event, type) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        event.currentTarget.blur();
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        finishStepsFieldEdit(type, false);
+    }
+}
+
 function previewStepsCountDirect(input) {
-    const val = parseStepsNumber(input.value);
+    if (input.readOnly) return;
+    const val = formatStepsInputValue(input);
     if (!Number.isFinite(val) || val < 0 || val > 100000) return;
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
@@ -859,7 +1005,8 @@ async function saveStepsTargetDirect(input) {
 }
 
 function previewStepsTargetDirect(input) {
-    const val = parseStepsNumber(input.value);
+    if (input.readOnly) return;
+    const val = formatStepsInputValue(input);
     if (!Number.isFinite(val) || val < 100 || val > 100000) return;
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
@@ -932,7 +1079,12 @@ async function setStepsPace(pace) {
 }
 
 async function resetStepsToday() {
-    if (confirm('Are you sure you want to reset today\'s steps?')) {
+    showConfirm({
+        title: 'Reset steps?',
+        message: 'This will clear today\'s steps while keeping your goal and pace.',
+        confirmText: 'Reset Steps',
+        type: 'danger',
+        onConfirm: async () => {
         migrateStepsData();
         const prevDay = appData.steps[appData.currentDate] || {};
         appData.steps[appData.currentDate] = { count: 0, target: prevDay.target || 10000, pace: prevDay.pace || 'normal' };
@@ -940,7 +1092,8 @@ async function resetStepsToday() {
         await saveData();
         renderSteps();
         showToast('Steps reset today');
-    }
+        }
+    });
 }
 
 // ==================== DIARY ====================
@@ -949,10 +1102,10 @@ function renderDiary() {
     const entries = getCurrentEntries();
     const container = document.getElementById('mealSections');
     const meals = {
-        breakfast: { label: 'Breakfast', icon: '🍳' },
-        lunch: { label: 'Lunch', icon: '🥗' },
-        dinner: { label: 'Dinner', icon: '🍽️' },
-        snack: { label: 'Snacks', icon: '🍎' }
+        breakfast: { label: 'Breakfast', icon: 'B' },
+        lunch: { label: 'Lunch', icon: 'L' },
+        dinner: { label: 'Dinner', icon: 'D' },
+        snack: { label: 'Snacks', icon: 'S' }
     };
 
     container.innerHTML = '';
@@ -967,7 +1120,7 @@ function renderDiary() {
         section.innerHTML = `
             <div class="meal-header ${items.length > 0 ? 'expanded' : ''}" onclick="toggleMeal(this)">
                 <div class="meal-name">
-                    <span>${meal.icon}</span>
+                    <span class="meal-badge">${meal.icon}</span>
                     ${meal.label}
                     <span class="meal-calories">${Math.round(mealCals)} kcal</span>
                 </div>
@@ -1015,6 +1168,7 @@ function openAddFood(mealType) {
         document.getElementById('foodMeal').value = mealType;
     }
     document.getElementById('addFoodModal').classList.add('active');
+    document.body.classList.add('modal-open');
     document.getElementById('foodSearch').value = '';
     document.getElementById('searchResults').innerHTML = '';
     document.getElementById('foodSearch').focus();
@@ -1022,6 +1176,9 @@ function openAddFood(mealType) {
 
 function closeModal(id) {
     document.getElementById(id).classList.remove('active');
+    if (!document.querySelector('.modal-overlay.active')) {
+        document.body.classList.remove('modal-open');
+    }
 }
 
 function searchFoods() {
@@ -1117,7 +1274,7 @@ async function addFoodToLog(food) {
     updateDashboard();
     renderDiary();
     closeModal('addFoodModal');
-    showToast('Food added! ✅');
+    showToast('Food added');
 }
 
 async function deleteFood(meal, index) {
@@ -1151,6 +1308,17 @@ async function updateGoals() {
     showToast('Goals updated');
 }
 
+function setProfileEmailDisplay(email) {
+    const badge = document.getElementById('profileEmailDisplay');
+    if (!badge) return;
+    const label = badge.querySelector('span');
+    if (label) {
+        label.textContent = `Logged in as: ${email || '-'}`;
+    } else {
+        badge.textContent = `Logged in as: ${email || '-'}`;
+    }
+}
+
 function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, selectId = 'userWeeklyTarget') {
     const targetSelect = document.getElementById(selectId);
     if (!targetSelect) return;
@@ -1158,7 +1326,7 @@ function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, select
 
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = 'Select...';
+    placeholder.textContent = selectedGoal ? 'Choose a weekly target' : 'Select a goal first';
     placeholder.disabled = true;
     placeholder.selected = true;
     targetSelect.appendChild(placeholder);
@@ -1185,6 +1353,48 @@ function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, select
     } else {
         targetSelect.value = '';
     }
+
+    updateCalculateButtonState();
+}
+
+function getProfileCalculationInputState() {
+    const age = parseInt(document.getElementById('userAge').value, 10);
+    const weightInput = document.getElementById('userWeight').value;
+    const gender = document.getElementById('userGender').value;
+    const activityInput = document.getElementById('userActivity').value;
+    const goal = document.getElementById('userGoal').value;
+    const weeklyTarget = document.getElementById('userWeeklyTarget').value;
+
+    let weight = weightInput !== '' ? parseFloat(weightInput) : NaN;
+    if (currentWeightUnit === 'lb' && Number.isFinite(weight)) {
+        weight = weight / 2.20462;
+    }
+
+    let height = NaN;
+    if (currentHeightUnit === 'ft') {
+        const ftVal = document.getElementById('userHeightFt') ? document.getElementById('userHeightFt').value : '';
+        const inVal = document.getElementById('userHeightIn') ? document.getElementById('userHeightIn').value : '';
+        if (ftVal !== '' || inVal !== '') {
+            const ft = parseFloat(ftVal) || 0;
+            const inch = parseFloat(inVal) || 0;
+            height = (ft * 12 + inch) * 2.54;
+        }
+    } else {
+        const heightVal = document.getElementById('userHeight') ? document.getElementById('userHeight').value : '';
+        height = heightVal !== '' ? parseFloat(heightVal) : NaN;
+    }
+
+    const hasRequiredValues = Number.isFinite(age) && Number.isFinite(weight) && Number.isFinite(height) &&
+        gender && activityInput !== '' && goal && weeklyTarget !== '';
+    const validation = hasRequiredValues ? NutritionCalculator.validateInputs(age, height, weight) : { isValid: false };
+
+    return { isReady: Boolean(hasRequiredValues && validation.isValid) };
+}
+
+function updateCalculateButtonState() {
+    const calcBtn = document.getElementById('btnCalculateRecs');
+    if (!calcBtn) return;
+    calcBtn.disabled = !getProfileCalculationInputState().isReady;
 }
 
 function handleGoalChange() {
@@ -1208,6 +1418,7 @@ async function saveProfile() {
     const heightUnit = currentHeightUnit;
 
     if (!validateProfile()) {
+        updateCalculateButtonState();
         return;
     }
 
@@ -1247,7 +1458,7 @@ async function saveProfile() {
 
     updateGreeting();
 
-    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
+    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal && appData.profile.weeklyTarget !== '') {
         const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
 
         appData.recommendedGoals = {
@@ -1280,12 +1491,7 @@ async function saveProfile() {
         document.getElementById('tdeeDisplay').textContent = '-';
     }
 
-    const calcBtn = document.getElementById('btnCalculateRecs');
-    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
-        calcBtn.disabled = false;
-    } else {
-        calcBtn.disabled = true;
-    }
+    updateCalculateButtonState();
 
     await saveData();
     updateDashboard();
@@ -1293,7 +1499,12 @@ async function saveProfile() {
 
 async function handleCalculateRecommendations() {
     const btn = document.getElementById('btnCalculateRecs');
+    if (!getProfileCalculationInputState().isReady) {
+        updateCalculateButtonState();
+        return;
+    }
     btn.classList.add('btn-loading');
+    btn.disabled = true;
 
     try {
         const age = parseInt(document.getElementById('userAge').value);
@@ -1334,7 +1545,7 @@ async function handleCalculateRecommendations() {
         const validation = NutritionCalculator.validateInputs(age, height, weight);
         if (!validation.isValid) {
             const activeError = validation.errors.age || validation.errors.height || validation.errors.weight;
-            showToast(`Validation Error: ${activeError} ❌`);
+            showToast(`Validation Error: ${activeError}`);
             return;
         }
 
@@ -1378,12 +1589,13 @@ async function handleCalculateRecommendations() {
 
         await saveData();
         updateDashboard();
-        showToast('Nutrition recommendations calculated! 📊');
+        showToast('Nutrition recommendations calculated');
     } catch (err) {
         showToast('Calculation failed. Please check inputs.');
         console.error(err);
     } finally {
         btn.classList.remove('btn-loading');
+        updateCalculateButtonState();
     }
 }
 
@@ -1415,7 +1627,7 @@ async function resetToGoalsRecommendation() {
 
     await saveData();
     updateDashboard();
-    showToast('Goals reset to recommended values 🟢');
+    showToast('Goals reset to recommended values');
 }
 
 // ==================== WEIGHT & CHARTS ====================
@@ -1457,7 +1669,7 @@ async function logWeight() {
         await saveData();
         document.getElementById('weightInput').value = '';
         initCharts();
-        showToast('Weight logged! 📉');
+        showToast('Weight logged');
     } catch (err) {
         showToast('Failed to log weight. Please try again.');
         console.error(err);
@@ -1555,7 +1767,7 @@ function exportReport() {
                 <td>${d.protein}g</td>
                 <td>${d.carbs}g</td>
                 <td>${d.fat}g</td>
-                <td>${(d.water / 1000).toFixed(1)} L 🥤</td>
+                <td>${(d.water / 1000).toFixed(1)} L</td>
             </tr>
         `).join('');
         
@@ -1823,7 +2035,7 @@ function exportReport() {
 </head>
 <body>
     <div class="container">
-        <button class="print-btn" onclick="window.print()">📄 Save as PDF / Print</button>
+        <button class="print-btn" onclick="window.print()">Save as PDF / Print</button>
 
         <div class="header">
             <h1>NutriTrack Report</h1>
@@ -1832,7 +2044,7 @@ function exportReport() {
         </div>
 
         <div class="section">
-            <h2>👤 Profile</h2>
+            <h2>Profile</h2>
             <div class="profile-grid">
                 <div class="profile-item">Name: <span>${fullName || '-'}</span></div>
                 <div class="profile-item">Age: <span>${profile.age || '-'}</span></div>
@@ -1845,7 +2057,7 @@ function exportReport() {
         </div>
 
         <div class="section">
-            <h2>🎯 Daily Goals & Stats</h2>
+            <h2>Daily Goals & Stats</h2>
             <div class="grid">
                 <div class="stat-card">
                     <div class="label">BMR</div>
@@ -1867,7 +2079,7 @@ function exportReport() {
         </div>
 
         <div class="section">
-            <h2>📊 Nutrition Log</h2>
+            <h2>Nutrition Log</h2>
             <table>
                 <thead>
                     <tr><th>Date</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Water</th></tr>
@@ -1888,7 +2100,7 @@ function exportReport() {
 
         ${periodWeights.length > 0 ? `
         <div class="section">
-            <h2>⚖️ Weight History</h2>
+            <h2>Weight History</h2>
             <table>
                 <thead><tr><th>Date</th><th>Weight</th></tr></thead>
                 <tbody>${weightRows}</tbody>
@@ -1904,7 +2116,7 @@ function exportReport() {
 </html>`;
         
         printReportHTML(html);
-        showToast('Report generated! 📄');
+        showToast('Report generated');
     } catch (err) {
         showToast('Failed to generate report.');
         console.error(err);
@@ -1914,7 +2126,12 @@ function exportReport() {
 }
 
 async function clearAllData() {
-    if (confirm('Are you sure? This will delete ALL your data permanently.')) {
+    showConfirm({
+        title: 'Clear all data?',
+        message: 'This permanently deletes your meals, goals, water, steps, and progress data.',
+        confirmText: 'Clear Data',
+        type: 'danger',
+        onConfirm: async () => {
         const btn = document.getElementById('btnClearData');
         btn.classList.add('btn-loading');
 
@@ -1939,7 +2156,8 @@ async function clearAllData() {
         } finally {
             btn.classList.remove('btn-loading');
         }
-    }
+        }
+    });
 }
 
 // ==================== UTILITIES ====================
@@ -1950,17 +2168,65 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
-function showToast(message) {
+function cleanPopupMessage(message) {
+    return String(message || '').replace(/[^\x00-\x7F]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function getToastType(message) {
+    const lower = String(message || '').toLowerCase();
+    if (lower.includes('failed') || lower.includes('error') || lower.includes('invalid') || lower.includes('must be') || lower.includes('please enter')) {
+        return 'error';
+    }
+    if (lower.includes('maximum') || lower.includes('warning')) {
+        return 'warning';
+    }
+    return 'success';
+}
+
+function showToast(message, type) {
     const toast = document.getElementById('toast');
-    toast.textContent = message;
+    toast.textContent = cleanPopupMessage(message);
+    toast.classList.remove('success', 'error', 'warning');
+    toast.classList.add(type || getToastType(message));
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+function showConfirm({ title, message, confirmText = 'Confirm', type = 'danger', onConfirm }) {
+    const dialog = document.getElementById('confirmDialog');
+    const titleEl = document.getElementById('confirmTitle');
+    const messageEl = document.getElementById('confirmMessage');
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+    if (!dialog || !titleEl || !messageEl || !okBtn || !cancelBtn) return;
+
+    titleEl.textContent = title;
+    messageEl.textContent = message;
+    okBtn.textContent = confirmText;
+    okBtn.className = `confirm-btn ${type === 'primary' ? 'primary' : 'danger'}`;
+    dialog.classList.add('active');
+    dialog.setAttribute('aria-hidden', 'false');
+
+    const close = () => {
+        dialog.classList.remove('active');
+        dialog.setAttribute('aria-hidden', 'true');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+    };
+
+    cancelBtn.onclick = close;
+    okBtn.onclick = async () => {
+        close();
+        if (typeof onConfirm === 'function') {
+            await onConfirm();
+        }
+    };
 }
 
 // Close modal on outside click
 document.querySelectorAll('.modal-overlay').forEach(modal => {
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.remove('active');
+        if (e.target === modal) closeModal(modal.id);
     });
 });
 
@@ -2058,6 +2324,7 @@ function setWeightUnit(unit) {
         appData.profile.weightUnit = unit;
         saveData();
         initCharts();
+        updateCalculateButtonState();
     }
 }
 
@@ -2092,8 +2359,8 @@ function setHeightUnit(unit) {
         
         container.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
             </div>
         `;
         
@@ -2114,6 +2381,7 @@ function setHeightUnit(unit) {
     if (appData.profile) {
         appData.profile.heightUnit = unit;
         saveData();
+        updateCalculateButtonState();
     }
 }
 
@@ -2168,8 +2436,8 @@ function setOnboardHeightUnit(unit) {
         
         container.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="onboardHeightFt" placeholder="ft" min="1" max="8">
-                <input type="number" class="form-input" id="onboardHeightIn" placeholder="in" min="0" max="11">
+                <input type="number" class="form-input" id="onboardHeightFt" placeholder="Feet" min="1" max="8">
+                <input type="number" class="form-input" id="onboardHeightIn" placeholder="Inches" min="0" max="11">
             </div>
         `;
         
@@ -2277,6 +2545,7 @@ function validateProfile() {
 function showOnboarding() {
     const modal = document.getElementById('onboardingModal');
     modal.classList.add('active');
+    document.body.classList.add('modal-open');
     
     document.getElementById('onboardAge').value = '';
     document.getElementById('onboardWeight').value = '';
@@ -2307,8 +2576,7 @@ function showOnboarding() {
 }
 
 function closeOnboarding() {
-    const modal = document.getElementById('onboardingModal');
-    modal.classList.remove('active');
+    closeModal('onboardingModal');
 }
 
 async function saveOnboarding() {
@@ -2420,8 +2688,8 @@ async function saveOnboarding() {
     if (heightUnit === 'ft') {
         heightContainer.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
             </div>
         `;
         if (height) {
@@ -2471,6 +2739,7 @@ async function saveOnboarding() {
 
 function openExportModal() {
     document.getElementById('exportModal').classList.add('active');
+    document.body.classList.add('modal-open');
     
     const todayStr = appData.currentDate || new Date().toISOString().split('T')[0];
     document.getElementById('exportDateVal').value = todayStr;

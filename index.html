@@ -3,9 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NutriTrack - Free Macro & Calorie Tracker</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
@@ -13,6 +12,18 @@
 
     <!-- Toast Notification -->
     <div class="toast" id="toast"></div>
+
+    <!-- In-app Confirmation -->
+    <div class="confirm-overlay" id="confirmDialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
+        <div class="confirm-card">
+            <div class="confirm-title" id="confirmTitle">Confirm action</div>
+            <div class="confirm-message" id="confirmMessage">Are you sure?</div>
+            <div class="confirm-actions">
+                <button class="confirm-btn secondary" id="confirmCancelBtn" type="button">Cancel</button>
+                <button class="confirm-btn danger" id="confirmOkBtn" type="button">Confirm</button>
+            </div>
+        </div>
+    </div>
 
     <!-- AUTHENTICATION PAGE -->
     <div class="auth-container" id="authPage">
@@ -114,7 +125,7 @@
 
                 <div class="macro-grid">
                     <div class="macro-item macro-protein">
-                        <div class="macro-icon">🥩</div>
+                        <div class="macro-icon">P</div>
                         <div class="macro-value" id="proteinVal">0g</div>
                         <div class="macro-label">Protein</div>
                         <div class="macro-bar">
@@ -122,7 +133,7 @@
                         </div>
                     </div>
                     <div class="macro-item macro-carbs">
-                        <div class="macro-icon">🍞</div>
+                        <div class="macro-icon">C</div>
                         <div class="macro-value" id="carbsVal">0g</div>
                         <div class="macro-label">Carbs</div>
                         <div class="macro-bar">
@@ -130,7 +141,7 @@
                         </div>
                     </div>
                     <div class="macro-item macro-fat">
-                        <div class="macro-icon">🥑</div>
+                        <div class="macro-icon">F</div>
                         <div class="macro-value" id="fatVal">0g</div>
                         <div class="macro-label">Fat</div>
                         <div class="macro-bar">
@@ -188,7 +199,7 @@
                 </div>
 
                 <div class="success-alert" id="waterSuccessAlert" style="display: none; margin-top: 16px;">
-                    🎉 Daily water goal achieved!
+                    Daily water goal achieved
                 </div>
             </div>
 
@@ -220,10 +231,14 @@
                 <div class="card-row-header">
                     <div class="card-title" style="margin-bottom: 0;">Steps</div>
                     <div class="steps-header-actions">
-                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(500)">+500</button>
-                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(1000)">+1000</button>
                         <button class="steps-reset-btn" onclick="resetStepsToday()" title="Reset Today" aria-label="Reset today's steps">
-                            <span class="material-symbols-rounded steps-action-icon">delete</span>
+                            <svg class="steps-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 6h18"></path>
+                                <path d="M8 6V4h8v2"></path>
+                                <path d="M19 6l-1 14H6L5 6"></path>
+                                <path d="M10 11v5"></path>
+                                <path d="M14 11v5"></path>
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -231,22 +246,28 @@
                 <!-- Main Header: Steps count and Target -->
                 <div class="steps-main-header">
                     <div class="steps-focus-group">
-                        <input type="text" inputmode="numeric" class="steps-count-input" id="stepsCountInput"
-                               value="0"
-                               aria-label="Steps achieved today"
-                               onfocus="this.value=this.value.replace(/,/g, '')"
-                               oninput="previewStepsCountDirect(this)"
-                               onblur="saveStepsCountDirect(this)"
-                               onkeydown="if(event.key==='Enter') this.blur()">
+                        <div class="steps-edit-field steps-count-field" onclick="beginStepsFieldEdit('count')">
+                            <input type="text" inputmode="numeric" class="steps-count-input" id="stepsCountInput"
+                                   value="0"
+                                   readonly
+                                   aria-label="Steps achieved today"
+                                   oninput="previewStepsCountDirect(this)"
+                                   onblur="finishStepsFieldEdit('count')"
+                                   onkeydown="handleStepsFieldKeydown(event, 'count')">
+                        </div>
                         <div class="steps-target-subtitle">
-                            <span id="stepsCountSummary">0</span> /
-                            <input type="text" inputmode="numeric" class="steps-target-input" id="stepsTargetInput"
-                                      value="10,000"
-                                      aria-label="Daily step target"
-                                      onfocus="this.value=this.value.replace(/,/g, '')"
-                                      oninput="previewStepsTargetDirect(this)"
-                                      onblur="saveStepsTargetDirect(this)"
-                                      onkeydown="if(event.key==='Enter') this.blur()"> Steps
+                            <span class="steps-goal-label">Goal</span>
+                            <div class="steps-edit-field steps-target-field" onclick="beginStepsFieldEdit('target')">
+                                <span class="steps-target-display" id="stepsTargetDisplay">10,000</span>
+                                <input type="text" inputmode="numeric" class="steps-target-input" id="stepsTargetInput"
+                                          value="10,000"
+                                          readonly
+                                          aria-label="Daily step target"
+                                          oninput="previewStepsTargetDirect(this)"
+                                          onblur="finishStepsFieldEdit('target')"
+                                          onkeydown="handleStepsFieldKeydown(event, 'target')">
+                            </div>
+                            <span class="steps-goal-unit">steps</span>
                         </div>
                     </div>
                     <div class="steps-percent-badge" id="stepsPercentBadge">0%</div>
@@ -263,7 +284,12 @@
                 <!-- Two Stat Cards: Distance, Calories -->
                 <div class="steps-premium-stats-grid">
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">directions_walk</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M13 4a2 2 0 1 0-2 2"></path>
+                            <path d="M8 22l3-7"></path>
+                            <path d="M16 22l-2-6l-3-2l1-5"></path>
+                            <path d="M6 12l4-3l3 1l4 3"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Distance</span>
                             <span class="steps-stat-val" id="stepsDistanceLabel">- km</span>
@@ -271,7 +297,11 @@
                     </div>
 
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">timer</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="13" r="8"></circle>
+                            <path d="M12 9v4l3 2"></path>
+                            <path d="M9 2h6"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Time</span>
                             <span class="steps-stat-val" id="stepsTimeLabel">-</span>
@@ -279,7 +309,10 @@
                     </div>
 
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">local_fire_department</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22c4 0 7-3 7-7c0-3-2-5-4-7c-.5 2-2 3-3 4c-1-2-1-5 1-8c-4 2-8 6-8 11c0 4 3 7 7 7Z"></path>
+                            <path d="M10 17c0-1 1-2 2-3c1 1 2 2 2 3a2 2 0 1 1-4 0Z"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Calories</span>
                             <span class="steps-stat-val" id="stepsCaloriesLabel">- kcal</span>
@@ -289,7 +322,13 @@
 
                 <!-- Pace Segmented Control -->
                 <div class="steps-pace-row">
-                    <span class="steps-pace-label"><span class="material-symbols-rounded steps-pace-icon">speed</span> Pace</span>
+                    <span class="steps-pace-label">
+                        <svg class="steps-pace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 14l4-4"></path>
+                            <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+                        </svg>
+                        Pace
+                    </span>
                     <div class="steps-pace-segment">
                         <button class="steps-pace-btn" data-pace="slow" onclick="setStepsPace('slow')">Slow</button>
                         <button class="steps-pace-btn active" data-pace="normal" onclick="setStepsPace('normal')">Normal</button>
@@ -381,11 +420,12 @@
             <div class="header">
                 <div class="header-title">Profile</div>
                 <div class="header-sub">Your settings & goals</div>
+                <button class="header-icon-btn profile-logout-btn" id="btnLogout" onclick="handleLogout()" aria-label="Log out">Log Out</button>
             </div>
 
             <div class="card">
                 <div class="card-title">Account</div>
-                <div class="form-row">
+                <div class="form-row profile-account-grid">
                     <div class="form-group">
                         <label class="form-label">First Name</label>
                         <div class="inline-edit-wrapper">
@@ -430,28 +470,28 @@
                     </svg>
                     <span>Logged in as: -</span>
                 </div>
-                <button class="btn-outline" id="btnLogout" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
             </div>
 
             <div class="card">
-                <div class="card-title">Daily Goals</div>
+                <div class="card-title">Daily Goals <span class="readonly-badge">Auto</span></div>
+                <p class="profile-section-note">Calculated from your profile and refreshed when your details are complete.</p>
                 <div class="form-group">
                     <label class="form-label">Calories (kcal)</label>
-                    <input type="number" class="form-input" id="goalCalories" placeholder="Calories (kcal)" onchange="updateGoals()">
+                    <input type="number" class="form-input readonly-input" id="goalCalories" placeholder="Calories (kcal)" readonly aria-readonly="true">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Protein (g)</label>
-                        <input type="number" class="form-input" id="goalProtein" placeholder="Protein (g)" onchange="updateGoals()">
+                        <input type="number" class="form-input readonly-input" id="goalProtein" placeholder="Protein (g)" readonly aria-readonly="true">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Carbs (g)</label>
-                        <input type="number" class="form-input" id="goalCarbs" placeholder="Carbs (g)" onchange="updateGoals()">
+                        <input type="number" class="form-input readonly-input" id="goalCarbs" placeholder="Carbs (g)" readonly aria-readonly="true">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Fat (g)</label>
-                    <input type="number" class="form-input" id="goalFat" placeholder="Fat (g)" onchange="updateGoals()">
+                    <input type="number" class="form-input readonly-input" id="goalFat" placeholder="Fat (g)" readonly aria-readonly="true">
                 </div>
                 <button class="btn-outline hidden" id="btnResetGoals" onclick="resetToGoalsRecommendation()" style="margin-top: 12px;">Reset to Recommended</button>
             </div>
@@ -460,8 +500,8 @@
                 <div class="card-title">Personal Info</div>
                 <div class="form-row">
                     <div class="form-group">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <label class="form-label" style="margin-bottom: 0;">Weight</label>
+                        <div class="profile-unit-row">
+                            <label class="form-label">Weight</label>
                             <div class="unit-toggle" id="weightUnitToggle">
                                 <button type="button" class="unit-toggle-btn active" id="weightBtnKg" onclick="setWeightUnit('kg')">kg</button>
                                 <button type="button" class="unit-toggle-btn" id="weightBtnLb" onclick="setWeightUnit('lb')">lb</button>
@@ -471,8 +511,8 @@
                         <div class="validation-message" id="userWeight-error"></div>
                     </div>
                     <div class="form-group">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <label class="form-label" style="margin-bottom: 0;">Height</label>
+                        <div class="profile-unit-row">
+                            <label class="form-label">Height</label>
                             <div class="unit-toggle" id="heightUnitToggle">
                                 <button type="button" class="unit-toggle-btn active" id="heightBtnCm" onclick="setHeightUnit('cm')">cm</button>
                                 <button type="button" class="unit-toggle-btn" id="heightBtnFt" onclick="setHeightUnit('ft')">ft/in</button>
@@ -528,13 +568,13 @@
                     <div class="form-group">
                         <label class="form-label">Weekly Target</label>
                         <select class="form-select" id="userWeeklyTarget" onchange="saveProfile()">
-                            <option value="" disabled selected>Select...</option>
+                            <option value="" disabled selected>Select a goal first</option>
                             <!-- Generated dynamically -->
                         </select>
                         <div class="validation-message" id="userWeeklyTarget-error"></div>
                     </div>
                 </div>
-                <button class="btn-primary" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" style="margin-top: 16px;" disabled>Calculate TDEE</button>
+                <button class="btn-primary profile-calc-btn" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" disabled>Calculate TDEE</button>
                 <div class="nutrition-stats" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--uber-border); display: flex; justify-content: space-between; font-size: 14px; color: var(--uber-gray);">
                     <div>BMR: <span id="bmrDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
                     <div>TDEE: <span id="tdeeDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
@@ -553,7 +593,7 @@
                 <div class="setting-item">
                     <div class="setting-info">
                         <div class="setting-title">Data Storage</div>
-                        <div class="setting-desc">Synced securely to your Supabase cloud database</div>
+                        <div class="setting-desc">Your data is securely stored and synced in the cloud.</div>
                     </div>
                 </div>
             </div>
@@ -625,49 +665,52 @@
     </div>
 
     <!-- Export Modal -->
-    <div class="modal-overlay" id="exportModal">
-        <div class="modal-sheet">
+    <div class="modal-overlay" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+        <div class="modal-sheet export-bottom-sheet">
             <div class="modal-header">
-                <div class="modal-title">Export PDF Report</div>
+                <div class="modal-title" id="exportModalTitle">Export PDF Report</div>
                 <button class="modal-close" onclick="closeModal('exportModal')" aria-label="Close">&times;</button>
             </div>
-            
-            <p style="color: var(--uber-gray); margin-bottom: 20px; line-height: 1.5; font-size: 14px;">
-                Select the time period you would like to include in your printable PDF report.
-            </p>
+            <div class="export-sheet-body">
+                <p class="sheet-supporting-text">
+                    Select the time period you would like to include in your printable PDF report.
+                </p>
 
-            <div class="form-group">
-                <label class="form-label">Select Period Type</label>
-                <select class="form-select" id="exportPeriodType" onchange="toggleExportPeriodFields()">
-                    <option value="day">Specific Date</option>
-                    <option value="week" selected>Specific Week (7 Days)</option>
-                    <option value="month">Specific Month</option>
-                </select>
+                <div class="form-group">
+                    <label class="form-label">Select Period Type</label>
+                    <select class="form-select" id="exportPeriodType" onchange="toggleExportPeriodFields()">
+                        <option value="day">Specific Date</option>
+                        <option value="week" selected>Specific Week (7 Days)</option>
+                        <option value="month">Specific Month</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="exportDateGroup" style="display: none;">
+                    <label class="form-label">Choose Date</label>
+                    <input type="date" class="form-input" id="exportDateVal">
+                </div>
+
+                <div class="form-group" id="exportWeekGroup">
+                    <label class="form-label">End Date of Week</label>
+                    <input type="date" class="form-input" id="exportWeekVal">
+                </div>
+
+                <div class="form-group" id="exportMonthGroup" style="display: none;">
+                    <label class="form-label">Choose Month</label>
+                    <input type="month" class="form-input" id="exportMonthVal">
+                </div>
             </div>
 
-            <div class="form-group" id="exportDateGroup" style="display: none;">
-                <label class="form-label">Choose Date</label>
-                <input type="date" class="form-input" id="exportDateVal">
+            <div class="export-sheet-actions">
+                <button class="btn-primary" onclick="triggerPDFExport()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    Generate PDF Report
+                </button>
+                <button class="btn-outline" onclick="closeModal('exportModal')">Cancel</button>
             </div>
-
-            <div class="form-group" id="exportWeekGroup">
-                <label class="form-label">End Date of Week</label>
-                <input type="date" class="form-input" id="exportWeekVal">
-            </div>
-
-            <div class="form-group" id="exportMonthGroup" style="display: none;">
-                <label class="form-label">Choose Month</label>
-                <input type="month" class="form-input" id="exportMonthVal">
-            </div>
-
-            <button class="btn-primary" onclick="triggerPDFExport()" style="margin-top: 16px;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" style="vertical-align: middle; margin-right: 8px;">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                </svg>
-                Generate PDF Report
-            </button>
-            <button class="btn-outline" onclick="closeModal('exportModal')" style="margin-top: 12px; color: var(--uber-white); border-color: var(--uber-border);">Cancel</button>
         </div>
     </div>
 
@@ -675,7 +718,7 @@
     <div class="modal-overlay" id="onboardingModal">
         <div class="modal-sheet">
             <div class="modal-header">
-                <div class="modal-title">Welcome to NutriTrack! 👋</div>
+                <div class="modal-title">Welcome to NutriTrack</div>
                 <button class="modal-close" onclick="closeOnboarding()" aria-label="Close">&times;</button>
             </div>
 
