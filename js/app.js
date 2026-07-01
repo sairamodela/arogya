@@ -138,7 +138,7 @@ async function checkAuthStatus() {
             fabBtn.classList.add('hidden');
         }
         
-        document.getElementById('profileEmailDisplay').textContent = `Logged in as: ${user.email}`;
+        setProfileEmailDisplay(user.email);
 
         // Backwards compat for name fields
         if (!appData.profile.firstName) appData.profile.firstName = '';
@@ -222,8 +222,8 @@ async function checkAuthStatus() {
             if (hUnit === 'ft') {
                 heightContainer.innerHTML = `
                     <div class="height-double-input">
-                        <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                        <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                        <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                        <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
                     </div>
                 `;
                 if (cm) {
@@ -292,12 +292,7 @@ async function checkAuthStatus() {
         }
 
         // Toggle Calculate Button
-        const calcBtn = document.getElementById('btnCalculateRecs');
-        if (appData.profile && appData.profile.age && appData.profile.weight && appData.profile.height) {
-            calcBtn.disabled = false;
-        } else {
-            calcBtn.disabled = true;
-        }
+        updateCalculateButtonState();
 
         setupDateStrip();
         updateDashboard();
@@ -318,10 +313,21 @@ async function checkAuthStatus() {
 // ==================== NAVIGATION ====================
 
 function switchPage(page, navItem) {
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const nextPage = document.getElementById(`page-${page}`);
+    const currentPage = document.querySelector('.page.active');
+    if (!nextPage || currentPage === nextPage) return;
+
+    if (currentPage) {
+        currentPage.classList.add('page-exiting');
+    }
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
 
-    document.getElementById(`page-${page}`).classList.add('active');
+    setTimeout(() => {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active', 'page-exiting', 'page-entering'));
+        nextPage.classList.add('active', 'page-entering');
+        setTimeout(() => nextPage.classList.remove('page-entering'), 260);
+    }, currentPage ? 120 : 0);
+
     if (navItem) navItem.classList.add('active');
 
     // Show/hide FAB using .hidden class
@@ -333,7 +339,7 @@ function switchPage(page, navItem) {
     }
 
     if (page === 'progress') {
-        setTimeout(initCharts, 100);
+        setTimeout(initCharts, 260);
     }
 }
 
@@ -1155,6 +1161,17 @@ async function updateGoals() {
     showToast('Goals updated');
 }
 
+function setProfileEmailDisplay(email) {
+    const badge = document.getElementById('profileEmailDisplay');
+    if (!badge) return;
+    const label = badge.querySelector('span');
+    if (label) {
+        label.textContent = `Logged in as: ${email || '-'}`;
+    } else {
+        badge.textContent = `Logged in as: ${email || '-'}`;
+    }
+}
+
 function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, selectId = 'userWeeklyTarget') {
     const targetSelect = document.getElementById(selectId);
     if (!targetSelect) return;
@@ -1162,7 +1179,7 @@ function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, select
 
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = 'Select...';
+    placeholder.textContent = selectedGoal ? 'Choose a weekly target' : 'Select a goal first';
     placeholder.disabled = true;
     placeholder.selected = true;
     targetSelect.appendChild(placeholder);
@@ -1189,6 +1206,48 @@ function updateWeeklyTargetOptions(selectedGoal, savedTargetValue = null, select
     } else {
         targetSelect.value = '';
     }
+
+    updateCalculateButtonState();
+}
+
+function getProfileCalculationInputState() {
+    const age = parseInt(document.getElementById('userAge').value, 10);
+    const weightInput = document.getElementById('userWeight').value;
+    const gender = document.getElementById('userGender').value;
+    const activityInput = document.getElementById('userActivity').value;
+    const goal = document.getElementById('userGoal').value;
+    const weeklyTarget = document.getElementById('userWeeklyTarget').value;
+
+    let weight = weightInput !== '' ? parseFloat(weightInput) : NaN;
+    if (currentWeightUnit === 'lb' && Number.isFinite(weight)) {
+        weight = weight / 2.20462;
+    }
+
+    let height = NaN;
+    if (currentHeightUnit === 'ft') {
+        const ftVal = document.getElementById('userHeightFt') ? document.getElementById('userHeightFt').value : '';
+        const inVal = document.getElementById('userHeightIn') ? document.getElementById('userHeightIn').value : '';
+        if (ftVal !== '' || inVal !== '') {
+            const ft = parseFloat(ftVal) || 0;
+            const inch = parseFloat(inVal) || 0;
+            height = (ft * 12 + inch) * 2.54;
+        }
+    } else {
+        const heightVal = document.getElementById('userHeight') ? document.getElementById('userHeight').value : '';
+        height = heightVal !== '' ? parseFloat(heightVal) : NaN;
+    }
+
+    const hasRequiredValues = Number.isFinite(age) && Number.isFinite(weight) && Number.isFinite(height) &&
+        gender && activityInput !== '' && goal && weeklyTarget !== '';
+    const validation = hasRequiredValues ? NutritionCalculator.validateInputs(age, height, weight) : { isValid: false };
+
+    return { isReady: Boolean(hasRequiredValues && validation.isValid) };
+}
+
+function updateCalculateButtonState() {
+    const calcBtn = document.getElementById('btnCalculateRecs');
+    if (!calcBtn) return;
+    calcBtn.disabled = !getProfileCalculationInputState().isReady;
 }
 
 function handleGoalChange() {
@@ -1212,6 +1271,7 @@ async function saveProfile() {
     const heightUnit = currentHeightUnit;
 
     if (!validateProfile()) {
+        updateCalculateButtonState();
         return;
     }
 
@@ -1251,7 +1311,7 @@ async function saveProfile() {
 
     updateGreeting();
 
-    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
+    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal && appData.profile.weeklyTarget !== '') {
         const calculations = NutritionCalculator.calculateRecommendedGoals(appData.profile);
 
         appData.recommendedGoals = {
@@ -1284,12 +1344,7 @@ async function saveProfile() {
         document.getElementById('tdeeDisplay').textContent = '-';
     }
 
-    const calcBtn = document.getElementById('btnCalculateRecs');
-    if (appData.profile.age && appData.profile.weight && appData.profile.height && appData.profile.gender && appData.profile.activity && appData.profile.goal) {
-        calcBtn.disabled = false;
-    } else {
-        calcBtn.disabled = true;
-    }
+    updateCalculateButtonState();
 
     await saveData();
     updateDashboard();
@@ -1297,7 +1352,12 @@ async function saveProfile() {
 
 async function handleCalculateRecommendations() {
     const btn = document.getElementById('btnCalculateRecs');
+    if (!getProfileCalculationInputState().isReady) {
+        updateCalculateButtonState();
+        return;
+    }
     btn.classList.add('btn-loading');
+    btn.disabled = true;
 
     try {
         const age = parseInt(document.getElementById('userAge').value);
@@ -1388,6 +1448,7 @@ async function handleCalculateRecommendations() {
         console.error(err);
     } finally {
         btn.classList.remove('btn-loading');
+        updateCalculateButtonState();
     }
 }
 
@@ -2062,6 +2123,7 @@ function setWeightUnit(unit) {
         appData.profile.weightUnit = unit;
         saveData();
         initCharts();
+        updateCalculateButtonState();
     }
 }
 
@@ -2096,8 +2158,8 @@ function setHeightUnit(unit) {
         
         container.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
             </div>
         `;
         
@@ -2118,6 +2180,7 @@ function setHeightUnit(unit) {
     if (appData.profile) {
         appData.profile.heightUnit = unit;
         saveData();
+        updateCalculateButtonState();
     }
 }
 
@@ -2172,8 +2235,8 @@ function setOnboardHeightUnit(unit) {
         
         container.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="onboardHeightFt" placeholder="ft" min="1" max="8">
-                <input type="number" class="form-input" id="onboardHeightIn" placeholder="in" min="0" max="11">
+                <input type="number" class="form-input" id="onboardHeightFt" placeholder="Feet" min="1" max="8">
+                <input type="number" class="form-input" id="onboardHeightIn" placeholder="Inches" min="0" max="11">
             </div>
         `;
         
@@ -2424,8 +2487,8 @@ async function saveOnboarding() {
     if (heightUnit === 'ft') {
         heightContainer.innerHTML = `
             <div class="height-double-input">
-                <input type="number" class="form-input" id="userHeightFt" placeholder="ft" min="1" max="8" oninput="saveProfile()">
-                <input type="number" class="form-input" id="userHeightIn" placeholder="in" min="0" max="11" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightFt" placeholder="Feet" min="1" max="8" oninput="saveProfile()">
+                <input type="number" class="form-input" id="userHeightIn" placeholder="Inches" min="0" max="11" oninput="saveProfile()">
             </div>
         `;
         if (height) {

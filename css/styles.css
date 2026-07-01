@@ -3196,4 +3196,189 @@ textarea:focus-visible,
     }
 }
 
+/* Profile polish */
+.page.active.page-entering {
+    animation: page-enter-smooth 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page.page-exiting {
+    animation: page-exit-smooth 0.14s ease forwards;
+}
+
+@keyframes page-enter-smooth {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes page-exit-smooth {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-4px); }
+}
+
+#page-profile .card {
+    margin-block: 9px;
+    padding: clamp(13px, 3.5vw, 18px);
+}
+
+#page-profile .card-title {
+    margin-bottom: 11px;
+    font-size: clamp(17px, 4.4vw, 20px);
+}
+
+#page-profile .form-group {
+    margin-bottom: 13px;
+}
+
+#page-profile .form-label {
+    margin-bottom: 5px;
+    font-size: 13px;
+    line-height: 1.2;
+}
+
+#page-profile .form-row {
+    gap: 10px;
+}
+
+#page-profile .form-input,
+#page-profile .form-select {
+    min-height: 44px;
+    padding: 11px 14px;
+    border-radius: 10px;
+}
+
+#page-profile .form-select {
+    padding-right: 44px;
+}
+
+#page-profile .inline-edit-wrapper {
+    gap: 8px;
+}
+
+#page-profile .inline-edit-wrapper .form-input {
+    padding-right: 14px;
+    flex: 1 1 auto;
+}
+
+#page-profile .inline-edit-btn,
+#page-profile .inline-save-btn {
+    position: static;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 10px;
+}
+
+#page-profile .email-badge {
+    margin: 2px 0 0;
+    padding: 11px 12px;
+    border-radius: 10px;
+}
+
+#page-profile .email-badge span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-section-note {
+    margin: -4px 0 12px;
+    color: var(--uber-gray);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.readonly-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    padding: 3px 8px;
+    border: 1px solid rgba(6, 193, 103, 0.28);
+    border-radius: 999px;
+    background: rgba(6, 193, 103, 0.08);
+    color: var(--uber-green);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.readonly-input {
+    color: var(--uber-light-gray);
+    background: rgba(255, 255, 255, 0.04);
+    cursor: default;
+}
+
+.readonly-input:focus {
+    border-color: var(--uber-border);
+}
+
+.profile-unit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 5px;
+}
+
+.profile-unit-row .form-label {
+    margin-bottom: 0 !important;
+}
+
+#page-profile .unit-toggle {
+    flex: 0 0 auto;
+    border-radius: 999px;
+    padding: 3px;
+}
+
+#page-profile .unit-toggle-btn {
+    min-height: 32px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    line-height: 1;
+}
+
+.profile-calc-btn {
+    margin-top: 8px !important;
+    min-height: 46px;
+}
+
+.btn-primary.btn-loading {
+    opacity: 1 !important;
+}
+
+.btn-primary.btn-loading::after {
+    border-color: rgba(0, 0, 0, 0.18);
+    border-top-color: var(--uber-black);
+}
+
+#page-profile .nutrition-stats {
+    margin-top: 12px !important;
+    padding-top: 12px !important;
+    font-size: 13px !important;
+}
+
+#page-profile .setting-item {
+    padding: 12px 0;
+}
+
+@media (max-width: 374px) {
+    #page-profile .profile-account-grid {
+        gap: 8px;
+    }
+
+    #page-profile .inline-edit-btn,
+    #page-profile .inline-save-btn {
+        flex-basis: 42px;
+        width: 42px;
+        height: 42px;
+    }
+
+    #page-profile .form-input,
+    #page-profile .form-select {
+        padding-inline: 12px;
+    }
+}
+
 

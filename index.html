@@ -457,24 +457,25 @@
             </div>
 
             <div class="card">
-                <div class="card-title">Daily Goals</div>
+                <div class="card-title">Daily Goals <span class="readonly-badge">Auto</span></div>
+                <p class="profile-section-note">Calculated from your profile and refreshed when your details are complete.</p>
                 <div class="form-group">
                     <label class="form-label">Calories (kcal)</label>
-                    <input type="number" class="form-input" id="goalCalories" placeholder="Calories (kcal)" onchange="updateGoals()">
+                    <input type="number" class="form-input readonly-input" id="goalCalories" placeholder="Calories (kcal)" readonly aria-readonly="true">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Protein (g)</label>
-                        <input type="number" class="form-input" id="goalProtein" placeholder="Protein (g)" onchange="updateGoals()">
+                        <input type="number" class="form-input readonly-input" id="goalProtein" placeholder="Protein (g)" readonly aria-readonly="true">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Carbs (g)</label>
-                        <input type="number" class="form-input" id="goalCarbs" placeholder="Carbs (g)" onchange="updateGoals()">
+                        <input type="number" class="form-input readonly-input" id="goalCarbs" placeholder="Carbs (g)" readonly aria-readonly="true">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Fat (g)</label>
-                    <input type="number" class="form-input" id="goalFat" placeholder="Fat (g)" onchange="updateGoals()">
+                    <input type="number" class="form-input readonly-input" id="goalFat" placeholder="Fat (g)" readonly aria-readonly="true">
                 </div>
                 <button class="btn-outline hidden" id="btnResetGoals" onclick="resetToGoalsRecommendation()" style="margin-top: 12px;">Reset to Recommended</button>
             </div>
@@ -483,8 +484,8 @@
                 <div class="card-title">Personal Info</div>
                 <div class="form-row">
                     <div class="form-group">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <label class="form-label" style="margin-bottom: 0;">Weight</label>
+                        <div class="profile-unit-row">
+                            <label class="form-label">Weight</label>
                             <div class="unit-toggle" id="weightUnitToggle">
                                 <button type="button" class="unit-toggle-btn active" id="weightBtnKg" onclick="setWeightUnit('kg')">kg</button>
                                 <button type="button" class="unit-toggle-btn" id="weightBtnLb" onclick="setWeightUnit('lb')">lb</button>
@@ -494,8 +495,8 @@
                         <div class="validation-message" id="userWeight-error"></div>
                     </div>
                     <div class="form-group">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <label class="form-label" style="margin-bottom: 0;">Height</label>
+                        <div class="profile-unit-row">
+                            <label class="form-label">Height</label>
                             <div class="unit-toggle" id="heightUnitToggle">
                                 <button type="button" class="unit-toggle-btn active" id="heightBtnCm" onclick="setHeightUnit('cm')">cm</button>
                                 <button type="button" class="unit-toggle-btn" id="heightBtnFt" onclick="setHeightUnit('ft')">ft/in</button>
@@ -551,13 +552,13 @@
                     <div class="form-group">
                         <label class="form-label">Weekly Target</label>
                         <select class="form-select" id="userWeeklyTarget" onchange="saveProfile()">
-                            <option value="" disabled selected>Select...</option>
+                            <option value="" disabled selected>Select a goal first</option>
                             <!-- Generated dynamically -->
                         </select>
                         <div class="validation-message" id="userWeeklyTarget-error"></div>
                     </div>
                 </div>
-                <button class="btn-primary" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" style="margin-top: 16px;" disabled>Calculate TDEE</button>
+                <button class="btn-primary profile-calc-btn" id="btnCalculateRecs" onclick="handleCalculateRecommendations()" disabled>Calculate TDEE</button>
                 <div class="nutrition-stats" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--uber-border); display: flex; justify-content: space-between; font-size: 14px; color: var(--uber-gray);">
                     <div>BMR: <span id="bmrDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
                     <div>TDEE: <span id="tdeeDisplay" style="color: var(--uber-white); font-weight: 600;">-</span> kcal</div>
@@ -576,7 +577,7 @@
                 <div class="setting-item">
                     <div class="setting-info">
                         <div class="setting-title">Data Storage</div>
-                        <div class="setting-desc">Synced securely to your Supabase cloud database</div>
+                        <div class="setting-desc">Your data is securely stored and synced in the cloud.</div>
                     </div>
                 </div>
             </div>
