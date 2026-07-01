@@ -1015,6 +1015,7 @@ function openAddFood(mealType) {
         document.getElementById('foodMeal').value = mealType;
     }
     document.getElementById('addFoodModal').classList.add('active');
+    document.body.classList.add('modal-open');
     document.getElementById('foodSearch').value = '';
     document.getElementById('searchResults').innerHTML = '';
     document.getElementById('foodSearch').focus();
@@ -1022,6 +1023,9 @@ function openAddFood(mealType) {
 
 function closeModal(id) {
     document.getElementById(id).classList.remove('active');
+    if (!document.querySelector('.modal-overlay.active')) {
+        document.body.classList.remove('modal-open');
+    }
 }
 
 function searchFoods() {
@@ -1960,7 +1964,7 @@ function showToast(message) {
 // Close modal on outside click
 document.querySelectorAll('.modal-overlay').forEach(modal => {
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.remove('active');
+        if (e.target === modal) closeModal(modal.id);
     });
 });
 
@@ -2277,6 +2281,7 @@ function validateProfile() {
 function showOnboarding() {
     const modal = document.getElementById('onboardingModal');
     modal.classList.add('active');
+    document.body.classList.add('modal-open');
     
     document.getElementById('onboardAge').value = '';
     document.getElementById('onboardWeight').value = '';
@@ -2307,8 +2312,7 @@ function showOnboarding() {
 }
 
 function closeOnboarding() {
-    const modal = document.getElementById('onboardingModal');
-    modal.classList.remove('active');
+    closeModal('onboardingModal');
 }
 
 async function saveOnboarding() {
@@ -2471,6 +2475,7 @@ async function saveOnboarding() {
 
 function openExportModal() {
     document.getElementById('exportModal').classList.add('active');
+    document.body.classList.add('modal-open');
     
     const todayStr = appData.currentDate || new Date().toISOString().split('T')[0];
     document.getElementById('exportDateVal').value = todayStr;

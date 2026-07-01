@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NutriTrack - Free Macro & Calorie Tracker</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0">
     <link rel="stylesheet" href="css/styles.css">
@@ -220,8 +220,8 @@
                 <div class="card-row-header">
                     <div class="card-title" style="margin-bottom: 0;">Steps</div>
                     <div class="steps-header-actions">
-                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(500)">+500</button>
-                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(1000)">+1000</button>
+                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(500)">+500 Steps</button>
+                        <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(1000)">+1000 Steps</button>
                         <button class="steps-reset-btn" onclick="resetStepsToday()" title="Reset Today" aria-label="Reset today's steps">
                             <span class="material-symbols-rounded steps-action-icon">delete</span>
                         </button>
@@ -625,49 +625,52 @@
     </div>
 
     <!-- Export Modal -->
-    <div class="modal-overlay" id="exportModal">
-        <div class="modal-sheet">
+    <div class="modal-overlay" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+        <div class="modal-sheet export-bottom-sheet">
             <div class="modal-header">
-                <div class="modal-title">Export PDF Report</div>
+                <div class="modal-title" id="exportModalTitle">Export PDF Report</div>
                 <button class="modal-close" onclick="closeModal('exportModal')" aria-label="Close">&times;</button>
             </div>
-            
-            <p style="color: var(--uber-gray); margin-bottom: 20px; line-height: 1.5; font-size: 14px;">
-                Select the time period you would like to include in your printable PDF report.
-            </p>
+            <div class="export-sheet-body">
+                <p class="sheet-supporting-text">
+                    Select the time period you would like to include in your printable PDF report.
+                </p>
 
-            <div class="form-group">
-                <label class="form-label">Select Period Type</label>
-                <select class="form-select" id="exportPeriodType" onchange="toggleExportPeriodFields()">
-                    <option value="day">Specific Date</option>
-                    <option value="week" selected>Specific Week (7 Days)</option>
-                    <option value="month">Specific Month</option>
-                </select>
+                <div class="form-group">
+                    <label class="form-label">Select Period Type</label>
+                    <select class="form-select" id="exportPeriodType" onchange="toggleExportPeriodFields()">
+                        <option value="day">Specific Date</option>
+                        <option value="week" selected>Specific Week (7 Days)</option>
+                        <option value="month">Specific Month</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="exportDateGroup" style="display: none;">
+                    <label class="form-label">Choose Date</label>
+                    <input type="date" class="form-input" id="exportDateVal">
+                </div>
+
+                <div class="form-group" id="exportWeekGroup">
+                    <label class="form-label">End Date of Week</label>
+                    <input type="date" class="form-input" id="exportWeekVal">
+                </div>
+
+                <div class="form-group" id="exportMonthGroup" style="display: none;">
+                    <label class="form-label">Choose Month</label>
+                    <input type="month" class="form-input" id="exportMonthVal">
+                </div>
             </div>
 
-            <div class="form-group" id="exportDateGroup" style="display: none;">
-                <label class="form-label">Choose Date</label>
-                <input type="date" class="form-input" id="exportDateVal">
+            <div class="export-sheet-actions">
+                <button class="btn-primary" onclick="triggerPDFExport()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    Generate PDF Report
+                </button>
+                <button class="btn-outline" onclick="closeModal('exportModal')">Cancel</button>
             </div>
-
-            <div class="form-group" id="exportWeekGroup">
-                <label class="form-label">End Date of Week</label>
-                <input type="date" class="form-input" id="exportWeekVal">
-            </div>
-
-            <div class="form-group" id="exportMonthGroup" style="display: none;">
-                <label class="form-label">Choose Month</label>
-                <input type="month" class="form-input" id="exportMonthVal">
-            </div>
-
-            <button class="btn-primary" onclick="triggerPDFExport()" style="margin-top: 16px;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" style="vertical-align: middle; margin-right: 8px;">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                </svg>
-                Generate PDF Report
-            </button>
-            <button class="btn-outline" onclick="closeModal('exportModal')" style="margin-top: 12px; color: var(--uber-white); border-color: var(--uber-border);">Cancel</button>
         </div>
     </div>
 
