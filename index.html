@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NutriTrack - Free Macro & Calorie Tracker</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
@@ -223,7 +222,13 @@
                         <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(500)">+500 Steps</button>
                         <button class="steps-quick-btn steps-header-btn" onclick="addStepsAmount(1000)">+1000 Steps</button>
                         <button class="steps-reset-btn" onclick="resetStepsToday()" title="Reset Today" aria-label="Reset today's steps">
-                            <span class="material-symbols-rounded steps-action-icon">delete</span>
+                            <svg class="steps-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 6h18"></path>
+                                <path d="M8 6V4h8v2"></path>
+                                <path d="M19 6l-1 14H6L5 6"></path>
+                                <path d="M10 11v5"></path>
+                                <path d="M14 11v5"></path>
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -263,7 +268,12 @@
                 <!-- Two Stat Cards: Distance, Calories -->
                 <div class="steps-premium-stats-grid">
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">directions_walk</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M13 4a2 2 0 1 0-2 2"></path>
+                            <path d="M8 22l3-7"></path>
+                            <path d="M16 22l-2-6l-3-2l1-5"></path>
+                            <path d="M6 12l4-3l3 1l4 3"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Distance</span>
                             <span class="steps-stat-val" id="stepsDistanceLabel">- km</span>
@@ -271,7 +281,11 @@
                     </div>
 
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">timer</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="13" r="8"></circle>
+                            <path d="M12 9v4l3 2"></path>
+                            <path d="M9 2h6"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Time</span>
                             <span class="steps-stat-val" id="stepsTimeLabel">-</span>
@@ -279,7 +293,10 @@
                     </div>
 
                     <div class="steps-premium-stat-card">
-                        <span class="material-symbols-rounded steps-stat-icon">local_fire_department</span>
+                        <svg class="steps-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22c4 0 7-3 7-7c0-3-2-5-4-7c-.5 2-2 3-3 4c-1-2-1-5 1-8c-4 2-8 6-8 11c0 4 3 7 7 7Z"></path>
+                            <path d="M10 17c0-1 1-2 2-3c1 1 2 2 2 3a2 2 0 1 1-4 0Z"></path>
+                        </svg>
                         <div class="steps-stat-meta">
                             <span class="steps-stat-title">Calories</span>
                             <span class="steps-stat-val" id="stepsCaloriesLabel">- kcal</span>
@@ -289,7 +306,13 @@
 
                 <!-- Pace Segmented Control -->
                 <div class="steps-pace-row">
-                    <span class="steps-pace-label"><span class="material-symbols-rounded steps-pace-icon">speed</span> Pace</span>
+                    <span class="steps-pace-label">
+                        <svg class="steps-pace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 14l4-4"></path>
+                            <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+                        </svg>
+                        Pace
+                    </span>
                     <div class="steps-pace-segment">
                         <button class="steps-pace-btn" data-pace="slow" onclick="setStepsPace('slow')">Slow</button>
                         <button class="steps-pace-btn active" data-pace="normal" onclick="setStepsPace('normal')">Normal</button>
@@ -381,11 +404,12 @@
             <div class="header">
                 <div class="header-title">Profile</div>
                 <div class="header-sub">Your settings & goals</div>
+                <button class="header-icon-btn profile-logout-btn" id="btnLogout" onclick="handleLogout()" aria-label="Log out">Log Out</button>
             </div>
 
             <div class="card">
                 <div class="card-title">Account</div>
-                <div class="form-row">
+                <div class="form-row profile-account-grid">
                     <div class="form-group">
                         <label class="form-label">First Name</label>
                         <div class="inline-edit-wrapper">
@@ -430,7 +454,6 @@
                     </svg>
                     <span>Logged in as: -</span>
                 </div>
-                <button class="btn-outline" id="btnLogout" onclick="handleLogout()" style="color: var(--uber-red); border-color: var(--uber-red); margin-top: 0;">Log Out</button>
             </div>
 
             <div class="card">

@@ -2024,23 +2024,6 @@ button:disabled,
 }
 
 /* Steps Tracker Premium Styles */
-.material-symbols-rounded {
-    font-family: 'Material Symbols Rounded';
-    font-weight: normal;
-    font-style: normal;
-    font-size: 20px;
-    line-height: 1;
-    letter-spacing: normal;
-    text-transform: none;
-    display: inline-flex;
-    white-space: nowrap;
-    word-wrap: normal;
-    direction: ltr;
-    -webkit-font-feature-settings: 'liga';
-    -webkit-font-smoothing: antialiased;
-    font-feature-settings: 'liga';
-}
-
 .steps-header-actions {
     display: flex;
     align-items: center;
@@ -2048,7 +2031,9 @@ button:disabled,
 }
 
 .steps-action-icon {
-    font-size: 17px;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
 }
 
 .steps-main-header {
@@ -2266,7 +2251,8 @@ button:disabled,
 
 .steps-stat-icon {
     color: var(--uber-green);
-    font-size: 21px;
+    width: 22px;
+    height: 22px;
     flex: 0 0 auto;
 }
 
@@ -2312,8 +2298,10 @@ button:disabled,
 }
 
 .steps-pace-icon {
-    font-size: 17px;
+    width: 17px;
+    height: 17px;
     color: var(--uber-green);
+    flex: 0 0 auto;
 }
 
 .steps-pace-segment {
@@ -2626,6 +2614,16 @@ textarea:focus-visible,
     width: 100%;
     padding: 10px clamp(12px, 4vw, 24px) 12px;
     overflow: hidden;
+    position: relative;
+    z-index: 30;
+    flex: 0 0 auto;
+    background: var(--uber-black);
+}
+
+#page-dashboard > .date-strip + .card {
+    position: relative;
+    z-index: 1;
+    margin-top: 8px;
 }
 
 .date-pill {
@@ -3137,6 +3135,39 @@ textarea:focus-visible,
     overflow-wrap: anywhere;
 }
 
+.profile-logout-btn {
+    width: auto;
+    min-width: 86px;
+    padding: 0 14px;
+    color: var(--uber-red);
+    border-color: rgba(255, 59, 48, 0.45);
+    background: rgba(255, 59, 48, 0.08);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.profile-logout-btn:hover,
+.profile-logout-btn:focus-visible {
+    color: var(--uber-white);
+    border-color: var(--uber-red);
+    background: rgba(255, 59, 48, 0.16);
+}
+
+.profile-account-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.profile-account-grid .form-group {
+    min-width: 0;
+}
+
+.profile-account-grid .form-label {
+    white-space: nowrap;
+}
+
 @media (max-width: 374px) {
     #waterTargetEditor > div[style*="display: flex"],
     #onboardingModal .modal-sheet > div[style*="display: flex"] {
@@ -3150,6 +3181,18 @@ textarea:focus-visible,
     .water-primary-buttons-row,
     .water-secondary-actions-row {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 340px) {
+    .profile-account-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-logout-btn {
+        min-width: 74px;
+        padding-inline: 10px;
+        font-size: 12px;
     }
 }
 
