@@ -841,6 +841,7 @@ function previewStepsCountDirect(input) {
     renderSteps();
 }
 
+
 async function saveStepsTargetDirect(input) {
     const val = parseStepsNumber(input.value);
     if (!Number.isFinite(val) || val < 100 || val > 100000) {
