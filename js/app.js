@@ -132,7 +132,7 @@ async function checkAuthStatus() {
         
         // Show FAB if active page requires it
         const activePage = document.querySelector('.page.active');
-        if (activePage && (activePage.id === 'page-dashboard' || activePage.id === 'page-diary')) {
+        if (activePage && activePage.id === 'page-diary') {
             fabBtn.classList.remove('hidden');
         } else {
             fabBtn.classList.add('hidden');
@@ -317,16 +317,16 @@ async function checkAuthStatus() {
 
 // ==================== NAVIGATION ====================
 
-function switchPage(page) {
+function switchPage(page, navItem) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
 
     document.getElementById(`page-${page}`).classList.add('active');
-    event.currentTarget.classList.add('active');
+    if (navItem) navItem.classList.add('active');
 
     // Show/hide FAB using .hidden class
     const fabBtn = document.getElementById('fabBtn');
-    if (page === 'dashboard' || page === 'diary') {
+    if (page === 'diary') {
         fabBtn.classList.remove('hidden');
     } else {
         fabBtn.classList.add('hidden');
@@ -424,7 +424,13 @@ function updateDashboard() {
     const percent = goalCalories ? Math.min(totals.calories / goalCalories, 1) : 0;
     const offset = circumference - (percent * circumference);
 
-    document.getElementById('calorieRing').style.strokeDashoffset = offset;
+    const calorieRingEl = document.getElementById('calorieRing');
+    calorieRingEl.style.strokeDashoffset = offset;
+    if (goalCalories && totals.calories > goalCalories) {
+        calorieRingEl.classList.add('over-goal');
+    } else {
+        calorieRingEl.classList.remove('over-goal');
+    }
     document.getElementById('ringCalories').textContent = Math.round(totals.calories);
     document.getElementById('ringRemaining').textContent =
         goalCalories ? Math.max(0, Math.round(goalCalories - totals.calories)) + ' left' : 'Set goals';
@@ -468,7 +474,22 @@ function updateDashboard() {
     document.getElementById('statMeals').textContent = mealCount;
     document.getElementById('statItems').textContent = itemCount;
     document.getElementById('statBurn').textContent = bmr ? Math.round(bmr + activityBurn).toLocaleString() : '-';
-    document.getElementById('statNet').textContent = bmr ? (net > 0 ? '+' + net : net).toLocaleString() : '-';
+
+    const netEl = document.getElementById('statNet');
+    if (bmr) {
+        netEl.textContent = net > 0 ? '+' + net.toLocaleString() : net.toLocaleString();
+        const userGoal = appData.profile && appData.profile.goal;
+        if (userGoal === 'lose') {
+            netEl.style.color = net <= 0 ? 'var(--uber-green)' : 'var(--uber-red)';
+        } else if (userGoal === 'gain') {
+            netEl.style.color = net >= 0 ? 'var(--uber-green)' : 'var(--uber-orange)';
+        } else {
+            netEl.style.color = Math.abs(net) <= 200 ? 'var(--uber-green)' : 'var(--uber-orange)';
+        }
+    } else {
+        netEl.textContent = '-';
+        netEl.style.color = '';
+    }
 }
 
 function getCurrentEntries() {
@@ -669,36 +690,53 @@ async function resetWaterToday() {
 
 let lastRenderedStepsCount = null;
 
+function parseStepsNumber(value) {
+    const normalized = String(value || '').replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+    return normalized === '' ? NaN : Number(normalized);
+}
+
+function formatStepsNumber(value) {
+    return Math.round(Number(value) || 0).toLocaleString();
+}
+
+function formatWalkingTime(hours) {
+    if (!Number.isFinite(hours) || hours <= 0) return '0 min';
+    const totalMinutes = Math.round(hours * 60);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    if (h === 0) return `${m} min`;
+    if (m === 0) return `${h} hr`;
+    return `${h} hr ${m} min`;
+}
+
 function animateStepsCounter(targetVal) {
-    const el = document.getElementById('stepsCountText');
+    const el = document.getElementById('stepsCountInput');
     if (!el) return;
-    
+
     const startVal = lastRenderedStepsCount !== null ? lastRenderedStepsCount : 0;
     lastRenderedStepsCount = targetVal;
-    
-    if (startVal === targetVal) {
-        el.textContent = targetVal.toLocaleString();
+
+    if (startVal === targetVal || document.activeElement === el) {
+        el.value = formatStepsNumber(targetVal);
         return;
     }
-    
-    const duration = 600; // ms
+
+    const duration = 600;
     const startTime = performance.now();
-    
+
     function update(now) {
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / duration, 1);
-        // Ease out cubic
         const ease = 1 - Math.pow(1 - progress, 3);
         const current = Math.round(startVal + (targetVal - startVal) * ease);
-        el.textContent = current.toLocaleString();
-        
+        el.value = formatStepsNumber(current);
         if (progress < 1) {
             requestAnimationFrame(update);
         } else {
-            el.textContent = targetVal.toLocaleString();
+            el.value = formatStepsNumber(targetVal);
         }
     }
-    
+
     requestAnimationFrame(update);
 }
 
@@ -708,169 +746,199 @@ function migrateStepsData() {
         if (appData.steps[date].target === undefined) {
             appData.steps[date].target = 10000;
         }
+        if (!appData.steps[date].pace) {
+            appData.steps[date].pace = 'normal';
+        }
     });
 }
 
 function renderSteps() {
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-    
-    // Animate counter display
-    animateStepsCounter(dayData.count || 0);
-    
-    // Set target display
-    document.getElementById('stepsTargetText').textContent = (dayData.target || 10000).toLocaleString();
-    
-    // Progress Bar & Badge
-    const percent = dayData.target > 0 ? Math.min(100, Math.round(((dayData.count || 0) / dayData.target) * 100)) : 0;
-    document.getElementById('stepsProgressBarFill').style.width = `${percent}%`;
-    document.getElementById('stepsPercentBadge').textContent = `${percent}%`;
-    
-    // Empty state encouragement display
+    const count = Math.max(0, Math.min(100000, Number(dayData.count) || 0));
+    const target = Math.max(100, Math.min(100000, Number(dayData.target) || 10000));
+    const selectedPace = dayData.pace || 'normal';
+
+    dayData.count = count;
+    dayData.target = target;
+    dayData.pace = selectedPace;
+    appData.steps[appData.currentDate] = dayData;
+    animateStepsCounter(count);
+
+    document.getElementById('stepsTargetInput').value = formatStepsNumber(target);
+    document.getElementById('stepsCountSummary').textContent = formatStepsNumber(count);
+
+    const rawPercent = target > 0 ? Math.round((count / target) * 100) : 0;
+    const fillPercent = Math.min(rawPercent, 100);
+    const progressFill = document.getElementById('stepsProgressBarFill');
+    const percentBadge = document.getElementById('stepsPercentBadge');
+    progressFill.style.width = `${fillPercent}%`;
+    progressFill.classList.toggle('goal-complete', rawPercent >= 100);
+    percentBadge.classList.toggle('goal-complete', rawPercent >= 100);
+    percentBadge.textContent = rawPercent >= 100 && count > target
+        ? `+${formatStepsNumber(count - target)}`
+        : `${rawPercent}%`;
+
     const encouragementText = document.getElementById('stepsEncouragementText');
-    if ((dayData.count || 0) === 0) {
+    if (count === 0) {
         encouragementText.style.display = 'block';
+        encouragementText.textContent = 'Start walking to track today\'s progress.';
+    } else if (count > target) {
+        encouragementText.style.display = 'block';
+        encouragementText.textContent = `+${formatStepsNumber(count - target)} steps above goal.`;
     } else {
         encouragementText.style.display = 'none';
     }
-    
-    // Set pace select option
-    document.getElementById('stepsPaceSelect').value = dayData.pace || 'normal';
-    
-    // Check profile
+
+    document.querySelectorAll('.steps-pace-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.pace === selectedPace);
+    });
+
     const profile = appData.profile || {};
     const warningEl = document.getElementById('stepsProfileWarning');
     const distanceValEl = document.getElementById('stepsDistanceLabel');
+    const timeValEl = document.getElementById('stepsTimeLabel');
     const caloriesValEl = document.getElementById('stepsCaloriesLabel');
-    
-    const hasHeight = profile.height && parseFloat(profile.height) > 0;
-    const hasWeight = profile.weight && parseFloat(profile.weight) > 0;
-    const hasGender = profile.gender === 'male' || profile.gender === 'female';
-    
-    if (!hasHeight || !hasWeight || !hasGender) {
+    const stats = NutritionCalculator.calculateStepsStats(count, selectedPace, profile.height, profile.weight, profile.gender);
+
+    if (!stats.isProfileComplete) {
         warningEl.style.display = 'block';
         distanceValEl.textContent = '-';
+        timeValEl.textContent = '-';
         caloriesValEl.textContent = '-';
-    } else {
-        warningEl.style.display = 'none';
-        
-        const stats = NutritionCalculator.calculateStepsStats(
-            dayData.count || 0,
-            dayData.pace || 'normal',
-            profile.height,
-            profile.weight,
-            profile.gender
-        );
-        
-        distanceValEl.textContent = `${stats.distance.toFixed(2)} km`;
-        caloriesValEl.textContent = `${stats.calories} kcal`;
-    }
-}
-
-function toggleStepsCountEdit() {
-    const wrapper = document.getElementById('stepsCountEditor');
-    const input = document.getElementById('stepsCountInput');
-    if (wrapper.style.display === 'none') {
-        wrapper.style.display = 'block';
-        const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-        input.value = dayData.count || 0;
-        input.focus();
-    } else {
-        wrapper.style.display = 'none';
-    }
-}
-
-async function saveStepsCountEdit() {
-    const input = document.getElementById('stepsCountInput');
-    const val = parseInt(input.value);
-    
-    if (isNaN(val) || val < 0 || val > 100000) {
-        showToast('Steps achieved must be between 0 and 100,000');
-        input.focus();
         return;
     }
-    
-    migrateStepsData();
-    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-    dayData.count = val;
-    appData.steps[appData.currentDate] = dayData;
-    
-    await saveData();
-    document.getElementById('stepsCountEditor').style.display = 'none';
-    renderSteps();
-    showToast('Achieved steps updated! 👟');
+
+    warningEl.style.display = 'none';
+    distanceValEl.textContent = `${stats.distance.toFixed(2)} km`;
+    timeValEl.textContent = formatWalkingTime(stats.timeHours);
+    caloriesValEl.textContent = `${formatStepsNumber(stats.calories)} kcal`;
 }
 
-function toggleStepsTargetEdit() {
-    const wrapper = document.getElementById('stepsTargetEditor');
-    const input = document.getElementById('stepsTargetInput');
-    if (wrapper.style.display === 'none') {
-        wrapper.style.display = 'block';
-        const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-        input.value = dayData.target || 10000;
-        input.focus();
-    } else {
-        wrapper.style.display = 'none';
-    }
-}
-
-async function saveStepsTargetEdit() {
-    const input = document.getElementById('stepsTargetInput');
-    const val = parseInt(input.value);
-    
-    if (isNaN(val) || val < 100 || val > 100000) {
-        showToast('Daily target must be between 100 and 100,000 steps');
-        input.focus();
+async function saveStepsCountDirect(input) {
+    const val = parseStepsNumber(input.value);
+    if (!Number.isFinite(val) || val < 0 || val > 100000) {
+        showToast('Steps must be between 0 and 100,000');
+        const dayData = appData.steps[appData.currentDate] || { count: 0 };
+        input.value = formatStepsNumber(dayData.count || 0);
         return;
     }
-    
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-    dayData.target = val;
+    dayData.count = Math.round(val);
     appData.steps[appData.currentDate] = dayData;
-    
     await saveData();
-    document.getElementById('stepsTargetEditor').style.display = 'none';
     renderSteps();
-    showToast('Daily target updated! 🎯');
+}
+
+function previewStepsCountDirect(input) {
+    const val = parseStepsNumber(input.value);
+    if (!Number.isFinite(val) || val < 0 || val > 100000) return;
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.count = Math.round(val);
+    appData.steps[appData.currentDate] = dayData;
+    renderSteps();
+}
+
+async function saveStepsTargetDirect(input) {
+    const val = parseStepsNumber(input.value);
+    if (!Number.isFinite(val) || val < 100 || val > 100000) {
+        showToast('Target must be between 100 and 100,000');
+        const dayData = appData.steps[appData.currentDate] || { target: 10000 };
+        input.value = formatStepsNumber(dayData.target || 10000);
+        return;
+    }
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.target = Math.round(val);
+    appData.steps[appData.currentDate] = dayData;
+    await saveData();
+    renderSteps();
+}
+
+function previewStepsTargetDirect(input) {
+    const val = parseStepsNumber(input.value);
+    if (!Number.isFinite(val) || val < 100 || val > 100000) return;
+    migrateStepsData();
+    const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
+    dayData.target = Math.round(val);
+    appData.steps[appData.currentDate] = dayData;
+    renderSteps();
 }
 
 async function addStepsAmount(amount) {
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-    
     const newCount = (dayData.count || 0) + amount;
     if (newCount > 100000) {
         showToast('Maximum daily steps is 100,000');
         return;
     }
-    
+
     dayData.count = newCount;
     appData.steps[appData.currentDate] = dayData;
-    
+
     await saveData();
     renderSteps();
-    showToast(`Logged +${amount} steps! 👟`);
+    showToast(`Logged +${formatStepsNumber(amount)} steps`);
 }
 
-async function changeStepsPace() {
+function animateCaloriesChange(el, fromVal, toVal) {
+    const card = el.closest('.steps-premium-stat-card');
+    if (card) {
+        card.classList.remove('calories-updating');
+        void card.offsetWidth;
+        card.classList.add('calories-updating');
+    }
+
+    const duration = 500;
+    const startTime = performance.now();
+
+    function update(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(fromVal + (toVal - fromVal) * ease);
+        el.textContent = `${formatStepsNumber(current)} kcal`;
+        if (progress < 1) {
+            requestAnimationFrame(update);
+        } else {
+            el.textContent = `${formatStepsNumber(toVal)} kcal`;
+        }
+    }
+
+    requestAnimationFrame(update);
+}
+
+async function setStepsPace(pace) {
     migrateStepsData();
     const dayData = appData.steps[appData.currentDate] || { count: 0, target: 10000, pace: 'normal' };
-    dayData.pace = document.getElementById('stepsPaceSelect').value;
+    const caloriesEl = document.getElementById('stepsCaloriesLabel');
+    const prevCals = caloriesEl ? (parseStepsNumber(caloriesEl.textContent) || 0) : 0;
+
+    dayData.pace = pace;
     appData.steps[appData.currentDate] = dayData;
-    
+
     await saveData();
     renderSteps();
+
+    const profile = appData.profile || {};
+    const stats = NutritionCalculator.calculateStepsStats(dayData.count || 0, pace, profile.height, profile.weight, profile.gender);
+    if (stats.isProfileComplete && prevCals !== stats.calories) {
+        animateCaloriesChange(caloriesEl, prevCals, stats.calories);
+    }
 }
 
 async function resetStepsToday() {
     if (confirm('Are you sure you want to reset today\'s steps?')) {
         migrateStepsData();
-        appData.steps[appData.currentDate] = { count: 0, target: 10000, pace: 'normal' };
+        const prevDay = appData.steps[appData.currentDate] || {};
+        appData.steps[appData.currentDate] = { count: 0, target: prevDay.target || 10000, pace: prevDay.pace || 'normal' };
         
         await saveData();
         renderSteps();
-        showToast('Steps reset today 🗑️');
+        showToast('Steps reset today');
     }
 }
 
@@ -896,13 +964,13 @@ function renderDiary() {
         const section = document.createElement('div');
         section.className = 'meal-section';
         section.innerHTML = `
-            <div class="meal-header" onclick="toggleMeal(this)">
+            <div class="meal-header ${items.length > 0 ? 'expanded' : ''}" onclick="toggleMeal(this)">
                 <div class="meal-name">
                     <span>${meal.icon}</span>
                     ${meal.label}
                     <span class="meal-calories">${Math.round(mealCals)} kcal</span>
                 </div>
-                <span style="color: var(--uber-gray); font-size: 20px;">›</span>
+                <svg class="meal-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </div>
             <div class="meal-items ${items.length > 0 ? 'expanded' : ''}">
                 ${items.length === 0 ?
@@ -910,13 +978,15 @@ function renderDiary() {
                 items.map((item, idx) => `
                         <div class="food-item">
                             <div class="food-info">
-                                <div class="food-name">${item.name}</div>
-                                <div class="food-details">${item.serving || ''} • P:${Math.round(item.protein)}g C:${Math.round(item.carbs)}g F:${Math.round(item.fat)}g</div>
+                                <div class="food-name">${escapeHtml(item.name)}</div>
+                                <div class="food-details">${escapeHtml(item.serving || '')} &nbsp;·&nbsp; P:&nbsp;${Math.round(item.protein)}g &nbsp;C:&nbsp;${Math.round(item.carbs)}g &nbsp;F:&nbsp;${Math.round(item.fat)}g</div>
                             </div>
                             <div style="display: flex; align-items: center; gap: 12px;">
                                 <div class="food-cal">${Math.round(item.calories)}</div>
                                 <div class="food-actions">
-                                    <button class="btn-icon" onclick="deleteFood('${key}', ${idx})">🗑️</button>
+                                    <button class="btn-icon" onclick="deleteFood('${key}', ${idx})" aria-label="Delete ${escapeHtml(item.name)}">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -932,6 +1002,7 @@ function renderDiary() {
 }
 
 function toggleMeal(header) {
+    header.classList.toggle('expanded');
     const items = header.nextElementSibling;
     items.classList.toggle('expanded');
 }
@@ -963,12 +1034,19 @@ function searchFoods() {
 
     const matches = defaultFoods.filter(f => f.name.toLowerCase().includes(query));
 
-    results.innerHTML = matches.map(food => `
-        <div class="search-item" onclick="selectFood('${food.name.replace(/'/g, "\\'")}')">
-            <div class="search-item-name">${food.name}</div>
-            <div class="search-item-info">${food.calories} kcal • P:${food.protein}g C:${food.carbs}g F:${food.fat}g</div>
+    results.innerHTML = matches.map((food, i) => `
+        <div class="search-item" data-food-idx="${i}">
+            <div class="search-item-name">${escapeHtml(food.name)}</div>
+            <div class="search-item-info">${food.calories} kcal &nbsp;·&nbsp; P:&nbsp;${food.protein}g &nbsp;C:&nbsp;${food.carbs}g &nbsp;F:&nbsp;${food.fat}g</div>
         </div>
     `).join('');
+
+    results.querySelectorAll('.search-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const idx = parseInt(item.dataset.foodIdx);
+            selectFood(matches[idx].name);
+        });
+    });
 }
 
 function selectFood(name) {
@@ -1510,7 +1588,26 @@ function exportReport() {
         }).join('');
         
         const goalConfig = NutritionGoalsConfig[profile.goal] || NutritionGoalsConfig.maintain;
-        
+
+        const exportWeightUnit = profile.weightUnit || 'kg';
+        const exportDisplayWeight = profile.weight
+            ? (exportWeightUnit === 'lb'
+                ? Math.round(profile.weight * 2.20462 * 10) / 10 + ' lb'
+                : Math.round(profile.weight * 10) / 10 + ' kg')
+            : '-';
+        const exportHeightUnit = profile.heightUnit || 'cm';
+        let exportDisplayHeight = '-';
+        if (profile.height) {
+            if (exportHeightUnit === 'ft') {
+                const _totalIn = profile.height / 2.54;
+                const _ft = Math.floor(_totalIn / 12);
+                const _in = Math.round(_totalIn % 12);
+                exportDisplayHeight = `${_ft}'${_in}"`;
+            } else {
+                exportDisplayHeight = Math.round(profile.height) + ' cm';
+            }
+        }
+
         const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1738,8 +1835,8 @@ function exportReport() {
             <div class="profile-grid">
                 <div class="profile-item">Name: <span>${fullName || '-'}</span></div>
                 <div class="profile-item">Age: <span>${profile.age || '-'}</span></div>
-                <div class="profile-item">Weight: <span>${profile.weight ? Math.round(profile.weight * 10) / 10 + ' kg' : '-'}</span></div>
-                <div class="profile-item">Height: <span>${profile.height ? Math.round(profile.height) + ' cm' : '-'}</span></div>
+                <div class="profile-item">Weight: <span>${exportDisplayWeight}</span></div>
+                <div class="profile-item">Height: <span>${exportDisplayHeight}</span></div>
                 <div class="profile-item">Gender: <span>${profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : '-'}</span></div>
                 <div class="profile-item">Goal: <span>${goalConfig.label}</span></div>
                 <div class="profile-item">Activity: <span>${profile.activity || '-'}</span></div>
@@ -1845,6 +1942,12 @@ async function clearAllData() {
 }
 
 // ==================== UTILITIES ====================
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(String(str)));
+    return div.innerHTML;
+}
 
 function showToast(message) {
     const toast = document.getElementById('toast');
@@ -2127,13 +2230,13 @@ function validateProfile() {
     if (weightVal !== '') {
         const weight = parseFloat(weightVal);
         if (currentWeightUnit === 'lb') {
-            if (isNaN(weight) || weight < 44 || weight > 660) {
-                showError('userWeight', 'Weight must be between 44 and 660 lbs');
+            if (isNaN(weight) || weight < 66 || weight > 661) {
+                showError('userWeight', 'Weight must be between 66 and 661 lbs');
                 isValid = false;
             }
         } else {
-            if (isNaN(weight) || weight < 20 || weight > 300) {
-                showError('userWeight', 'Weight must be between 20 and 300 kg');
+            if (isNaN(weight) || weight < 30 || weight > 300) {
+                showError('userWeight', 'Weight must be between 30 and 300 kg');
                 isValid = false;
             }
         }
@@ -2148,8 +2251,8 @@ function validateProfile() {
             const ft = parseFloat(ftVal) || 0;
             const inch = parseFloat(inVal) || 0;
             const totalInches = ft * 12 + inch;
-            if (totalInches < 19.68 || totalInches > 98.42) {
-                showError('userHeight', 'Height must be between 1\'8" and 8\'2"');
+            if (totalInches < 39.37 || totalInches > 98.42) {
+                showError('userHeight', 'Height must be between 3\'3" and 8\'2"');
                 isValid = false;
             }
         }
@@ -2158,8 +2261,8 @@ function validateProfile() {
         const heightVal = heightInput ? heightInput.value : '';
         if (heightVal !== '') {
             const height = parseFloat(heightVal);
-            if (isNaN(height) || height < 50 || height > 250) {
-                showError('userHeight', 'Height must be between 50 and 250 cm');
+            if (isNaN(height) || height < 100 || height > 250) {
+                showError('userHeight', 'Height must be between 100 and 250 cm');
                 isValid = false;
             }
         }
@@ -2244,6 +2347,16 @@ async function saveOnboarding() {
     } else {
         const heightVal = document.getElementById('onboardHeight') ? document.getElementById('onboardHeight').value : '';
         if (heightVal !== '') height = parseFloat(heightVal);
+    }
+
+    if (weight === null || !Number.isFinite(weight) || weight < 30 || weight > 300) {
+        showToast('Weight must be between 30 and 300 kg');
+        return;
+    }
+
+    if (height === null || !Number.isFinite(height) || height < 100 || height > 250) {
+        showToast('Height must be between 100 and 250 cm');
+        return;
     }
     
     appData.profile = {

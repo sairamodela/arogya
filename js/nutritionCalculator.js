@@ -127,55 +127,94 @@ const NutritionCalculator = {
         return baseGoal + activityBonus;
     },
 
+    // Walking calories use the Compendium of Physical Activities MET method.
+    WALKING_PACES: {
+        slow: { label: 'Slow', speedKmh: 3.0, met: 2.5 },
+        normal: { label: 'Normal', speedKmh: 5.0, met: 3.5 },
+        brisk: { label: 'Brisk', speedKmh: 6.0, met: 4.8 },
+        fast: { label: 'Fast', speedKmh: 7.0, met: 5.5 }
+    },
+
+    STEP_LENGTH_FACTORS: {
+        male: 0.415,
+        female: 0.413
+    },
+
+    validateWalkingInputs(steps, weightKg, heightCm, gender) {
+        const errors = {};
+        const parsedSteps = Number(steps);
+        const parsedWeight = Number(weightKg);
+        const parsedHeight = Number(heightCm);
+
+        if (!Number.isFinite(parsedSteps) || parsedSteps < 0 || parsedSteps > 100000) {
+            errors.steps = 'Steps must be between 0 and 100,000.';
+        }
+        if (!Number.isFinite(parsedWeight) || parsedWeight < 30 || parsedWeight > 300) {
+            errors.weight = 'Weight must be between 30 and 300 kg.';
+        }
+        if (!Number.isFinite(parsedHeight) || parsedHeight < 100 || parsedHeight > 250) {
+            errors.height = 'Height must be between 100 and 250 cm.';
+        }
+        if (gender !== 'male' && gender !== 'female') {
+            errors.gender = 'Sex must be male or female.';
+        }
+
+        return { isValid: Object.keys(errors).length === 0, errors };
+    },
+
     calculateStepLength(heightCm, gender) {
-        const factor = (gender === 'female') ? 0.413 : 0.415;
-        return (parseFloat(heightCm) * factor) / 100; // in meters
+        const factor = this.STEP_LENGTH_FACTORS[gender] ?? this.STEP_LENGTH_FACTORS.male;
+        return (Number(heightCm) * factor) / 100;
+    },
+
+    getWalkingPaceConfig(pace) {
+        return this.WALKING_PACES[pace] ?? this.WALKING_PACES.normal;
     },
 
     calculateWalkingSpeed(pace) {
-        switch (pace) {
-            case 'slow': return 3.0;
-            case 'brisk': return 6.0;
-            case 'fast': return 7.0;
-            case 'normal':
-            default:
-                return 5.0;
-        }
+        return this.getWalkingPaceConfig(pace).speedKmh;
     },
 
     calculateWalkingMET(pace) {
-        switch (pace) {
-            case 'slow': return 2.5;
-            case 'brisk': return 4.8;
-            case 'fast': return 5.5;
-            case 'normal':
-            default:
-                return 3.5;
-        }
+        return this.getWalkingPaceConfig(pace).met;
     },
 
     calculateStepsStats(steps, pace, heightCm, weightKg, gender) {
-        if (!heightCm || !weightKg || !gender) {
+        const validation = this.validateWalkingInputs(steps, weightKg, heightCm, gender);
+        const paceConfig = this.getWalkingPaceConfig(pace);
+
+        if (!validation.isValid) {
             return {
                 isProfileComplete: false,
+                validation,
+                pace: paceConfig.label,
+                speedKmh: paceConfig.speedKmh,
+                met: paceConfig.met,
+                stepLengthM: 0,
                 distance: 0,
+                timeHours: 0,
                 calories: 0
             };
         }
 
-        const stepLengthM = this.calculateStepLength(parseFloat(heightCm), gender);
-        const distanceKm = (steps * stepLengthM) / 1000;
-        
-        const speedKmh = this.calculateWalkingSpeed(pace);
-        const timeHours = distanceKm / speedKmh;
-        
-        const met = this.calculateWalkingMET(pace);
-        const caloriesBurned = met * parseFloat(weightKg) * timeHours;
+        const parsedSteps = Number(steps);
+        const parsedWeight = Number(weightKg);
+        const parsedHeight = Number(heightCm);
+        const stepLengthM = this.calculateStepLength(parsedHeight, gender);
+        const distanceKm = (parsedSteps * stepLengthM) / 1000;
+        const timeHours = distanceKm / paceConfig.speedKmh;
+        const calories = Math.round(paceConfig.met * parsedWeight * timeHours);
 
         return {
             isProfileComplete: true,
+            validation,
+            pace: paceConfig.label,
+            speedKmh: paceConfig.speedKmh,
+            met: paceConfig.met,
+            stepLengthM,
             distance: parseFloat(distanceKm.toFixed(2)),
-            calories: Math.round(caloriesBurned)
+            timeHours,
+            calories
         };
     },
 

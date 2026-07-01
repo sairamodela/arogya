@@ -10,10 +10,16 @@ function initCharts() {
 
 function initWeightChart() {
     const ctx = document.getElementById('weightChart').getContext('2d');
+    const emptyEl = document.getElementById('weightChartEmpty');
 
     if (weightChartInstance) weightChartInstance.destroy();
 
     const weights = appData.weights.slice(-30); // Last 30 entries
+    if (weights.length === 0) {
+        if (emptyEl) emptyEl.style.display = 'flex';
+        return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
     const sys = (appData.profile && appData.profile.weightUnit) || 'kg';
     const labels = weights.map(w => new Date(w.date).toLocaleDateString('en', { month: 'short', day: 'numeric' }));
     const data = weights.map(w => sys === 'lb' ? w.weight * 2.20462 : w.weight);
@@ -56,6 +62,7 @@ function initWeightChart() {
 
 function initWeeklyChart() {
     const ctx = document.getElementById('weeklyChart').getContext('2d');
+    const emptyEl = document.getElementById('weeklyChartEmpty');
 
     if (weeklyChartInstance) weeklyChartInstance.destroy();
 
@@ -75,6 +82,13 @@ function initWeeklyChart() {
         calories.push(Math.round(totals.calories));
         goals.push(appData.goals.calories);
     }
+
+    const hasData = calories.some(c => c > 0);
+    if (!hasData) {
+        if (emptyEl) emptyEl.style.display = 'flex';
+        return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
 
     weeklyChartInstance = new Chart(ctx, {
         type: 'bar',
@@ -119,6 +133,7 @@ function initWeeklyChart() {
 
 function initMacroChart() {
     const ctx = document.getElementById('macroChart').getContext('2d');
+    const emptyEl = document.getElementById('macroChartEmpty');
 
     if (macroChartInstance) macroChartInstance.destroy();
 
@@ -139,6 +154,12 @@ function initMacroChart() {
             count++;
         }
     }
+
+    if (!count) {
+        if (emptyEl) emptyEl.style.display = 'flex';
+        return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
 
     const avgP = count ? Math.round(totalP / count) : 0;
     const avgC = count ? Math.round(totalC / count) : 0;
