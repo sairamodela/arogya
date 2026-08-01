@@ -1,0 +1,115 @@
+<div class="page" style="max-width:760px">
+  <div class="page-head">
+    <div>
+      <div class="page-title">Profile</div>
+      <div class="page-sub">Your goals, body stats &amp; preferences</div>
+    </div>
+  </div>
+
+  @if (!editMode()) {
+    <!-- ==== VIEW MODE ==== -->
+    <div class="card t-center" style="padding:28px">
+      <div class="avatar">{{ (profile()?.fullName ?? authService.user()?.email ?? '?').charAt(0).toUpperCase() }}</div>
+      <h2 style="margin-top:10px">{{ profile()?.fullName ?? authService.user()?.name ?? 'User' }}</h2>
+      <p class="muted small">{{ authService.user()?.email }}</p>
+      @if (authService.isDemo()) { <span class="badge" style="background:var(--primary-soft);color:var(--primary);margin-top:8px">✨ Demo account</span> }
+      <div class="flex mt-16" style="justify-content:center;gap:8px">
+        <button class="btn btn-primary btn-sm" (click)="startEdit()"><app-icon name="edit" [size]="14"/> Edit profile</button>
+        <button class="btn btn-ghost btn-sm" (click)="logout()"><app-icon name="logout" [size]="14"/> Sign out</button>
+      </div>
+    </div>
+
+    <div class="grid grid-2 mt-16">
+      <div class="card">
+        <div class="card-title">Body stats</div>
+        <div class="stat-row"><span class="muted">Age</span><span class="num">{{ profile()?.age }}</span></div>
+        <div class="stat-row"><span class="muted">Sex</span><span class="num">{{ (profile()?.sex ?? '') | titlecase }}</span></div>
+        <div class="stat-row"><span class="muted">Height</span><span class="num">{{ profile()?.heightCm }} cm</span></div>
+        <div class="stat-row"><span class="muted">Weight</span><span class="num">{{ profile()?.weightKg }} kg</span></div>
+        <div class="stat-row"><span class="muted">BMI</span><span class="num">{{ bmi()?.toFixed(1) }}</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Daily targets</div>
+        <div class="stat-row"><span class="muted">Calories</span><span class="num">{{ profile()?.calorieTarget }} kcal</span></div>
+        <div class="stat-row"><span class="muted">Protein</span><span class="num">{{ profile()?.proteinTarget }} g</span></div>
+        <div class="stat-row"><span class="muted">Carbs</span><span class="num">{{ profile()?.carbsTarget }} g</span></div>
+        <div class="stat-row"><span class="muted">Fat</span><span class="num">{{ profile()?.fatTarget }} g</span></div>
+        <div class="stat-row"><span class="muted">Water</span><span class="num">{{ profile()?.waterTargetMl }} ml</span></div>
+        <div class="stat-row"><span class="muted">Steps</span><span class="num">{{ profile()?.stepTarget }}</span></div>
+        <button class="btn btn-ghost btn-sm mt-12" (click)="resetTargets()">↺ Reset to recommended</button>
+      </div>
+    </div>
+  } @else {
+    <!-- ==== EDIT MODE ==== -->
+    <div class="card">
+      <div class="card-title">Edit profile</div>
+      <div class="grid grid-2">
+        <div class="field"><label>Full name</label><input class="input" [(ngModel)]="form.fullName"/></div>
+        <div class="field"><label>Nickname (shown in the app)</label><input class="input" [(ngModel)]="form.nickname" placeholder="e.g. Sai, Rocky"/></div>
+        <div class="field">
+          <label>Sex</label>
+          <select class="select" [(ngModel)]="form.sex">
+            <option value="male">Male</option><option value="female">Female</option><option value="other">Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Age</label><input class="input" type="number" [(ngModel)]="form.age"/></div>
+        <div class="field"><label>Height (cm)</label><input class="input" type="number" [(ngModel)]="form.heightCm"/></div>
+        <div class="field"><label>Weight (kg)</label><input class="input" type="number" [(ngModel)]="form.weightKg"/></div>
+        <div class="field">
+          <label>Activity level</label>
+          <select class="select" [(ngModel)]="form.activityLevel">
+            <option value="sedentary">Sedentary</option><option value="light">Light</option>
+            <option value="moderate">Moderate</option><option value="active">Active</option>
+            <option value="very_active">Very active</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Goal</label>
+          <select class="select" [(ngModel)]="form.goal">
+            <option value="lose">Lose weight</option><option value="maintain">Maintain</option><option value="gain">Gain weight</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Pace (kg/week)</label>
+          <select class="select" [(ngModel)]="form.weeklyTargetKg">
+            @for (t of GOAL_TARGETS[form.goal]; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
+          </select>
+        </div>
+      </div>
+
+      <div class="card-title mt-24">Custom daily targets</div>
+      <div class="grid grid-3">
+        <div class="field"><label>Calories (kcal)</label><input class="input" type="number" [(ngModel)]="form.calorieTarget"/></div>
+        <div class="field"><label>Protein (g)</label><input class="input" type="number" [(ngModel)]="form.proteinTarget"/></div>
+        <div class="field"><label>Carbs (g)</label><input class="input" type="number" [(ngModel)]="form.carbsTarget"/></div>
+        <div class="field"><label>Fat (g)</label><input class="input" type="number" [(ngModel)]="form.fatTarget"/></div>
+        <div class="field"><label>Water (ml)</label><input class="input" type="number" [(ngModel)]="form.waterTargetMl"/></div>
+        <div class="field"><label>Steps</label><input class="input" type="number" [(ngModel)]="form.stepTarget"/></div>
+      </div>
+
+      <div class="flex mt-8" style="gap:10px">
+        <button class="btn btn-ghost btn-lg grow" (click)="editMode.set(false)">Cancel</button>
+        <button class="btn btn-primary btn-lg grow" (click)="save()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save changes' }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- Preferences -->
+  <div class="card mt-16">
+    <div class="card-title">Preferences</div>
+    <div class="flex-between">
+      <div>
+        <div style="font-weight:700">Dark mode</div>
+        <div class="muted small">Easier on the eyes at night</div>
+      </div>
+      <button class="icon-btn" (click)="theme.toggle()">
+        <app-icon [name]="theme.theme() === 'dark' ? 'moon' : 'sun'" [size]="18"/>
+      </button>
+    </div>
+  </div>
+
+  <div class="card mt-16">
+    <div class="card-title">About</div>
+    <p class="muted small">Arogya v2.0 · Your data stays on your device (cloud sync coming when you add Supabase keys).</p>
+  </div>
+</div>

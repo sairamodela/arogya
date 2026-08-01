@@ -1,0 +1,56 @@
+.totals-strip {
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
+.t-item {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 10px 14px; font-size: 14px;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; }
+.dot-p { background: var(--protein); } .dot-c { background: var(--carbs); } .dot-f { background: var(--fat); }
+
+.meal-card { padding: 16px; }
+.meal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.meal-emoji { font-size: 26px; margin-right: 10px; }
+.meal-name { font-weight: 800; font-size: 15px; }
+.meal-empty { padding: 8px 0; }
+
+.entries { display: flex; flex-direction: column; gap: 8px; }
+.entry {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface-2); border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+.entry-main { flex: 1; min-width: 0; }
+.entry-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry-kcal { min-width: 64px; text-align: right; font-size: 15px; }
+.icon-danger:hover { background: rgba(220,38,38,.12); color: var(--danger); }
+
+.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); display: flex; }
+.input-group { position: relative; }
+.input-group .input { padding-left: 40px; }
+
+.results { display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow-y: auto; }
+.food-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-md);
+  padding: 11px 14px; text-align: left; color: var(--text);
+  transition: all .15s var(--ease);
+}
+.food-row:hover { border-color: var(--primary); background: var(--primary-soft); }
+.food-name { font-weight: 700; font-size: 14px; }
+.food-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.qty-box { padding: 4px 0; }
+.macro-preview { display: flex; gap: 16px; justify-content: center; color: var(--text-2); font-size: 13px; font-weight: 700; }
+.macro-preview span { display: inline-flex; align-items: center; gap: 5px; }
+
+.grams-input { width: 100px; text-align: center; font-weight: 800; }
+
+.badge-off { background: var(--water-soft); color: var(--water); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
+
+.share-check { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.share-check input { width: 17px; height: 17px; accent-color: var(--primary); }
+.quick-list { display: flex; flex-direction: column; gap: 8px; }

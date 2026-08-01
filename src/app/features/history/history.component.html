@@ -1,0 +1,42 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <div class="page-title">History &amp; insights</div>
+      <div class="page-sub">Your last 7 days — {{ avgCal().toLocaleString('en-IN') }} kcal/day average</div>
+    </div>
+    <button class="btn btn-ghost btn-sm" (click)="load()"><app-icon name="trend-up" [size]="15"/> Refresh</button>
+  </div>
+
+  <!-- Weekly calorie chart -->
+  <div class="card">
+    <div class="card-title">Calories · last 7 days
+      <span class="subtitle num">{{ profile()?.calorieTarget ?? 2000 }} kcal target</span>
+    </div>
+    <div class="chart">
+      @for (w of week(); track w.day) {
+        <div class="col">
+          <div class="bar-col" [class.today]="w.day === todayKey()">
+            <div class="val num">{{ w.calories.toLocaleString('en-IN') }}</div>
+            <div class="bar" [style.height.%]="barHeight(w.calories)" [style.background]="w.calories > (profile()?.calorieTarget ?? 2000) ? 'var(--warning)' : 'var(--primary)'"></div>
+          </div>
+          <div class="lbl">{{ shortDay(w.day) }}</div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Day browser -->
+  <div class="card mt-16">
+    <div class="card-title">Browse a day</div>
+    <div class="days-grid">
+      @for (offset of [6,5,4,3,2,1,0]; track offset) {
+        @let d = addDays(todayKey(), -offset);
+        <button class="day-chip" [class.active]="dataService.day() === d" (click)="dataService.loadDay(d)">
+          <span class="muted small">{{ shortDay(d) }}</span>
+          <span class="num">{{ dayCal(d) }}</span>
+        </button>
+      }
+    </div>
+    <p class="muted small mt-8">Tap a day to open it in the diary &amp; dashboard.</p>
+  </div>
+</div>

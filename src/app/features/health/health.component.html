@@ -1,0 +1,142 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <div class="page-title">Health</div>
+      <div class="page-sub">{{ isToday() ? 'Today' : dayLabel() }}</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <!-- WATER -->
+    <div class="card">
+      <div class="card-title">Water <span class="subtitle num">{{ dataService.waterMl() }} / {{ profile()?.waterTargetMl ?? 2000 }} ml</span></div>
+      <div class="water-big">
+        <div class="glass-row">
+          @for (g of glassList(); track $index) {
+            <div class="glass" [class.full]="$index < filledGlasses()" [class.partial]="$index === filledGlasses() && hasPartial()">
+              <div class="glass-fill" [style.height.%]="$index < filledGlasses() ? 100 : $index === filledGlasses() ? partialPct() : 0"></div>
+            </div>
+          }
+        </div>
+        <div class="t-center mt-12">
+          <div class="num" style="font-size:30px">{{ (dataService.waterMl() / 1000).toFixed(2) }} <span class="small">L</span></div>
+          <div class="muted small">{{ waterPct() }}% of daily goal</div>
+        </div>
+      </div>
+      <div class="flex mt-16 wrap" style="justify-content:center;gap:8px">
+        <button class="btn btn-outline btn-sm" (click)="addWater(200)">+200 ml</button>
+        <button class="btn btn-primary btn-sm" (click)="addWater(250)">+250 ml</button>
+        <button class="btn btn-outline btn-sm" (click)="addWater(500)">+500 ml</button>
+        <button class="btn btn-ghost btn-sm" (click)="undoWater()" [disabled]="dataService.waterLogs().length === 0">Undo</button>
+      </div>
+    </div>
+
+    <!-- STEPS + WALKING CALCULATOR -->
+    <div class="card">
+      <div class="card-title">Steps &amp; walking <span class="subtitle num">{{ dataService.stepsToday().toLocaleString('en-IN') }} steps</span></div>
+
+      <div class="input-group mb-12">
+        <input class="input" type="number" placeholder="How many steps did you walk?" [(ngModel)]="stepsInput" min="0"/>
+        <button class="btn btn-primary" (click)="logSteps()" [disabled]="stepsInput() <= 0">Log</button>
+      </div>
+
+      <div class="mb-12">
+        <span class="muted small" style="font-weight:700">Pace</span>
+        <div class="segmented mt-8" style="display:flex;width:100%">
+          @for (p of paceOrder; track p) {
+            <button class="grow" [class.active]="pace() === p" (click)="pace.set(p)">{{ paces[p].label }}</button>
+          }
+        </div>
+      </div>
+
+      @if (walking()) {
+        <div class="walk-stats">
+          <div class="ws"><span class="muted small">Distance</span><span class="num">{{ walking()!.distanceKm }} km</span></div>
+          <div class="ws"><span class="muted small">Time</span><span class="num">{{ walking()!.timeHours }} h</span></div>
+          <div class="ws"><span class="muted small">Calories</span><span class="num" style="color:var(--primary)">{{ walking()!.calories }} kcal</span></div>
+        </div>
+      } @else if (!profile()) {
+        <app-empty-state icon="walk" title="Set up your profile first" sub="We need your height & weight to calculate walking calories."/>
+      }
+
+      <div class="card-title mt-24">Workout shortcuts</div>
+      <div class="flex wrap" style="gap:8px">
+        <button class="chip" (click)="logWorkout('Walking', 30, 3.5)">🚶 Walk 30m</button>
+        <button class="chip" (click)="logWorkout('Running', 30, 8.3)">🏃 Run 30m</button>
+        <button class="chip" (click)="logWorkout('Cycling', 30, 6.8)">🚴 Cycle 30m</button>
+        <button class="chip" (click)="logWorkout('Gym', 45, 5.0)">🏋️ Gym 45m</button>
+        <button class="chip" (click)="logWorkout('Yoga', 30, 2.5)">🧘 Yoga 30m</button>
+      </div>
+
+      @if (dataService.exerciseLogs().length > 0) {
+        <div class="entries mt-16">
+          @for (e of dataService.exerciseLogs(); track e.id) {
+            <div class="entry">
+              <div class="entry-main">
+                <div class="entry-name">{{ isSteps(e) ? 'Steps' : e.name ?? e.type }} <span class="muted small">{{ isSteps(e) ? (e.steps! | number) + ' steps' : e.durationMin + ' min' }}</span></div>
+                <div class="muted small">{{ timeLabel(e.loggedAt) }}</div>
+              </div>
+              <div class="num" style="color:var(--primary)">−{{ e.calories }} kcal</div>
+              <button class="icon-btn icon-danger" (click)="removeExercise(e.id)"><app-icon name="trash" [size]="15"/></button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- WEIGHT -->
+  <div class="card mt-16">
+    <div class="card-title">Weight &amp; BMI</div>
+    <div class="grid grid-2">
+      <div>
+        <div class="flex gap-12 wrap">
+          <div class="input-group" style="max-width:220px">
+            <input class="input" type="number" [(ngModel)]="weightInput" min="25" max="400"/>
+            <button class="btn btn-primary" (click)="logWeight()">Log</button>
+          </div>
+          @if (latestWeight()) {
+            <div class="flex-col">
+              <div class="num" style="font-size:24px">{{ latestWeight()!.weightKg }} <span class="small muted">kg</span></div>
+              @if (bmi()) {
+                <div class="muted small">BMI {{ bmi()!.toFixed(1) }} — <b [style.color]="bmiCategory()!.tone === 'ok' ? 'var(--success)' : 'var(--warning)'">{{ bmiCategory()!.label }}</b></div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (weightPoints()) {
+          <div class="spark-wrap mt-16">
+            <svg [attr.viewBox]="'0 0 280 90'" class="spark" preserveAspectRatio="none">
+              <polyline [attr.points]="sparkPoints()" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              @for (pt of weightPoints()!; track pt.label) {
+                <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="3.2" fill="var(--primary)"/>
+              }
+            </svg>
+          </div>
+        } @else {
+          <app-empty-state icon="scale" title="No weight history yet" sub="Log your weight daily to see the trend." class="mt-16"/>
+        }
+      </div>
+
+      <div>
+        <div class="card-title">Recent logs</div>
+        @if (dataService.weightLogs().length === 0) {
+          <p class="muted small">Nothing logged yet.</p>
+        } @else {
+          <div class="entries">
+            @for (w of dataService.weightLogs().slice(0, 7); track w.id) {
+              <div class="entry">
+                <div class="entry-main">
+                  <div class="entry-name num">{{ w.weightKg }} kg</div>
+                  <div class="muted small">{{ timeLabel(w.loggedAt) }}</div>
+                </div>
+                <button class="icon-btn icon-danger" (click)="dataService.deleteWeight(w.id)"><app-icon name="trash" [size]="15"/></button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

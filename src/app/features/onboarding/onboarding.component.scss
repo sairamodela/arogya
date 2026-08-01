@@ -1,0 +1,29 @@
+.onboard { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.onboard-card { width: 100%; max-width: 540px; padding: 26px; }
+.brand-name { font-weight: 800; font-size: 15px; }
+.steps-num { font-weight: 800; color: var(--text-3); font-size: 13px; }
+.step h2 { font-size: 22px; margin-bottom: 4px; }
+.progress { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--primary); border-radius: 99px; transition: width .4s var(--ease); }
+
+.opt-list { display: flex; flex-direction: column; gap: 8px; }
+.opt {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-md);
+  padding: 12px 14px; transition: all .15s var(--ease); color: var(--text);
+}
+.opt-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.opt:hover { background: var(--surface-3); }
+.opt.sel { border-color: var(--primary); background: var(--primary-soft); }
+.opt-title { font-weight: 800; font-size: 14px; }
+
+.preview-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.pv {
+  background: var(--surface-2); border-radius: var(--radius-md); padding: 14px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.pv-cals { grid-column: 1 / -1; background: var(--primary-soft); }
+.pv-num { font-size: 26px; letter-spacing: -0.02em; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot-p { background: var(--protein); } .dot-c { background: var(--carbs); }
+.dot-f { background: var(--fat); } .dot-w { background: var(--water); } .dot-s { background: var(--primary); }

@@ -1,0 +1,47 @@
+<div class="auth-wrap">
+  <div class="auth-brand">
+    <div class="brand-inner">
+      <app-logo size="lg"/>
+      <h1>Arogya</h1>
+      <p class="tagline">Track your food, water &amp; health — one tap at a time.</p>
+      <ul class="feats">
+        <li><app-icon name="flame" [size]="16"/> Calorie &amp; macro tracking</li>
+        <li><app-icon name="droplet" [size]="16"/> Water &amp; step goals</li>
+        <li><app-icon name="trend-up" [size]="16"/> Weight &amp; progress insights</li>
+        <li><app-icon name="leaf" [size]="16"/> Indian food database included</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="auth-form-side">
+    <div class="auth-card">
+      <h2>Welcome back 👋</h2>
+      <p class="muted small mb-16">Sign in to continue tracking</p>
+
+      @if (error) { <div class="auth-error"><app-icon name="alert" [size]="15"/> {{ error }}</div> }
+
+      <form (ngSubmit)="submit()" novalidate>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" class="input" type="email" placeholder="name@example.com" [(ngModel)]="email" name="email" autocomplete="email" required/>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" class="input" type="password" placeholder="••••••••" [(ngModel)]="password" name="password" autocomplete="current-password" required/>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block mt-8" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+
+      <p class="muted small t-center mt-16">New here? <a routerLink="/register">Create an account</a></p>
+
+      <div class="divider"><span>or</span></div>
+
+      <button class="btn btn-ghost btn-block" (click)="demo()">
+        <app-icon name="sparkle" [size]="17"/> Try the live demo
+      </button>
+      <p class="t-center small muted mt-8">Demo account with sample data — no signup needed.</p>
+    </div>
+  </div>
+</div>

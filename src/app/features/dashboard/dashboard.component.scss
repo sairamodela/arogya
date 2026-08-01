@@ -1,0 +1,19 @@
+.over { color: var(--danger) !important; }
+.macro-list { display: flex; flex-direction: column; gap: 10px; }
+.macro-row { display: flex; align-items: center; gap: 10px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot-p { background: var(--protein); } .dot-c { background: var(--carbs); } .dot-f { background: var(--fat); }
+.bar-p { background: var(--protein); } .bar-c { background: var(--carbs); } .bar-f { background: var(--fat); }
+
+.water-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.water-num { font-size: 34px; letter-spacing: -0.02em; }
+.steps-num { font-size: 30px; letter-spacing: -0.02em; }
+.water-btns { display: flex; gap: 8px; align-items: center; }
+
+.date-nav { display: flex; align-items: center; gap: 8px; }
+
+.meal-summary { display: flex; flex-direction: column; gap: 16px; }
+.meal-block { background: var(--surface-2); border-radius: var(--radius-md); padding: 12px 14px; }
+.meal-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.meal-item { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 14px; border-bottom: 1px dashed var(--border); }
+.meal-item:last-child { border-bottom: none; }

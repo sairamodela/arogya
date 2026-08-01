@@ -1,0 +1,133 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <div class="page-title">{{ isToday(dataService.day()) ? 'Today' : prettyDay(dataService.day()) }}</div>
+      <div class="page-sub">{{ isToday(dataService.day()) ? prettyDay(dataService.day()) : 'Viewing a past day' }}</div>
+    </div>
+    <div class="date-nav">
+      <button class="icon-btn" (click)="prevDay()" aria-label="Previous day"><app-icon name="chevron-left"/></button>
+      <button class="chip" [class.active]="isToday(dataService.day())" (click)="today()">Today</button>
+      <button class="icon-btn" (click)="nextDay()" aria-label="Next day"><app-icon name="chevron-right"/></button>
+    </div>
+  </div>
+
+  @if (!profile()) {
+    <div class="card t-center" style="padding:28px">
+      <p><b>Welcome to Arogya! 👋</b></p>
+      <p class="muted small mt-8 mb-16">Set up your profile to get personal calorie &amp; macro targets.</p>
+      <a class="btn btn-primary" routerLink="/onboarding">Set up my profile</a>
+    </div>
+  }
+
+  <div class="grid grid-2">
+    <!-- Calories & macros -->
+    <div class="card">
+      <div class="card-title">Calories <span class="subtitle num" [class.over]="caloriesLeft() < 0">{{ caloriesLeft() >= 0 ? caloriesLeft() + ' kcal left' : 'Over by ' + Math.abs(caloriesLeft()) + ' kcal' }}</span></div>
+      <app-calorie-ring [consumed]="totals().calories" [target]="profile()?.calorieTarget ?? 2000">
+        <div class="ring-value" ringValue>
+          <div class="num">{{ totals().calories.toLocaleString('en-IN') }}</div>
+          <div class="lbl">consumed</div>
+          <div class="sub">of {{ (profile()?.calorieTarget ?? 2000).toLocaleString('en-IN') }} kcal</div>
+        </div>
+      </app-calorie-ring>
+
+      <div class="macro-list mt-16">
+        <div class="macro-row">
+          <div class="flex" style="width:110px"><span class="dot dot-p"></span><span class="muted small">Protein</span></div>
+          <div class="bar grow"><i class="bar-p" [style.width.%]="macroPct().protein"></i></div>
+          <div class="num small" style="width:74px;text-align:right">{{ totals().proteinG }} / {{ profile()?.proteinTarget ?? 100 }}g</div>
+        </div>
+        <div class="macro-row">
+          <div class="flex" style="width:110px"><span class="dot dot-c"></span><span class="muted small">Carbs</span></div>
+          <div class="bar grow"><i class="bar-c" [style.width.%]="macroPct().carbs"></i></div>
+          <div class="num small" style="width:74px;text-align:right">{{ totals().carbsG }} / {{ profile()?.carbsTarget ?? 250 }}g</div>
+        </div>
+        <div class="macro-row">
+          <div class="flex" style="width:110px"><span class="dot dot-f"></span><span class="muted small">Fat</span></div>
+          <div class="bar grow"><i class="bar-f" [style.width.%]="macroPct().fat"></i></div>
+          <div class="num small" style="width:74px;text-align:right">{{ totals().fatG }} / {{ profile()?.fatTarget ?? 60 }}g</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Water -->
+    <div class="card">
+      <div class="card-title">Water <a class="subtitle" routerLink="/health">details →</a></div>
+      <div class="water-box">
+        <div class="water-stat">
+          <div class="num water-num">{{ (dataService.waterMl() / 1000).toFixed(1) }}<span class="small"> L</span></div>
+          <div class="muted small">of {{ ((profile()?.waterTargetMl ?? 2000) / 1000).toFixed(1) }} L goal</div>
+        </div>
+        <div class="water-btns">
+          <button class="btn btn-outline btn-sm" (click)="addWater()" [disabled]="dataService.loading()">+ 250 ml</button>
+          <button class="icon-btn" (click)="undoWater()" title="Undo last"><app-icon name="chevron-left" [size]="16"/></button>
+        </div>
+      </div>
+      <div class="bar mt-12"><i style="background:var(--water);transition:width .5s var(--ease)" [style.width.%]="waterPct()"></i></div>
+      <div class="flex-between mt-8">
+        <span class="muted small">{{ waterPct() }}% of goal</span>
+        <span class="muted small num">{{ dataService.waterLogs().length }} glass{{ dataService.waterLogs().length === 1 ? '' : 'es' }}</span>
+      </div>
+
+      <div class="card-title mt-24">Steps <a class="subtitle" routerLink="/health">details →</a></div>
+      <div class="flex-between">
+        <div>
+          <div class="num steps-num">{{ dataService.stepsToday().toLocaleString('en-IN') }}</div>
+          <div class="muted small">goal: {{ (profile()?.stepTarget ?? 8000).toLocaleString('en-IN') }} steps</div>
+        </div>
+        <div class="flex">
+          <button class="btn btn-ghost btn-sm" (click)="addSteps(1000)" [disabled]="dataService.loading()">+1,000</button>
+          <button class="btn btn-ghost btn-sm" (click)="addSteps(5000)" [disabled]="dataService.loading()">+5,000</button>
+        </div>
+      </div>
+      <div class="bar mt-12"><i style="background:var(--primary)" [style.width.%]="stepsPct()"></i></div>
+    </div>
+  </div>
+
+  <!-- Today's meals -->
+  <div class="card mt-16">
+    <div class="card-title">Today's food
+      <a class="subtitle" routerLink="/diary">open diary →</a>
+    </div>
+    @if (entriesCount() === 0) {
+      <app-empty-state icon="utensils" title="Nothing logged yet" sub="Add your first meal in the diary — takes 10 seconds.">
+        <a class="btn btn-primary btn-sm mt-8" routerLink="/diary">Log a meal</a>
+      </app-empty-state>
+    } @else {
+      <div class="meal-summary">
+        @for (meal of MEAL_TYPES; track meal.id) {
+          @if ((entriesByMeal().get(meal.id) ?? []).length > 0) {
+            <div class="meal-block">
+              <div class="flex-between mb-8">
+                <span class="meal-label"><app-icon [name]="meal.icon === 'sunrise' ? 'sunrise' : meal.icon === 'cookie' ? 'cookie' : meal.icon === 'sun' ? 'sun' : 'moon'" [size]="14"/> {{ meal.label }}</span>
+                <span class="muted small num">{{ mealKcal(entriesByMeal().get(meal.id) ?? []) }} kcal</span>
+              </div>
+              @for (e of entriesByMeal().get(meal.id); track e.id) {
+                <div class="meal-item">
+                  <span class="grow">{{ e.foodName }} <span class="muted small">×{{ e.quantity }}</span></span>
+                  <span class="num small">{{ Math.round(e.calories * e.quantity) }} kcal</span>
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Weight -->
+  @if (latestWeight()) {
+    <div class="card mt-16">
+      <div class="card-title">Weight <a class="subtitle" routerLink="/health">details →</a></div>
+      <div class="flex-between">
+        <div>
+          <div class="num steps-num">{{ latestWeight()!.weightKg }} <span class="small">kg</span></div>
+          @if (bmi()) {
+            <div class="muted small">BMI {{ bmi()!.toFixed(1) }} · {{ bmiCategoryLabel() }}</div>
+          }
+        </div>
+        <a class="btn btn-ghost btn-sm" routerLink="/health">Log weight</a>
+      </div>
+    </div>
+  }
+</div>

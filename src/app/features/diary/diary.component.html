@@ -1,0 +1,217 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <div class="page-title">Food diary</div>
+      <div class="page-sub">{{ dayLabel() }} · {{ isToday() ? 'today' : 'past day' }}</div>
+    </div>
+    <div class="flex">
+      <button class="icon-btn" (click)="shiftDay(-1)" aria-label="Previous day"><app-icon name="chevron-left"/></button>
+      <button class="chip" [class.active]="isToday()" (click)="shiftDay(0)">Today</button>
+      <button class="icon-btn" (click)="shiftDay(1)" aria-label="Next day"><app-icon name="chevron-right"/></button>
+    </div>
+  </div>
+
+  <!-- Day totals strip -->
+  <div class="totals-strip">
+    <div class="t-item"><app-icon name="flame" [size]="16" style="color:var(--primary)"/><span class="num">{{ dayTotals().calories.toLocaleString('en-IN') }}</span><span class="muted small">kcal</span></div>
+    <div class="t-item"><span class="dot dot-p"></span><span class="num">{{ dayTotals().proteinG }}</span><span class="muted small">P</span></div>
+    <div class="t-item"><span class="dot dot-c"></span><span class="num">{{ dayTotals().carbsG }}</span><span class="muted small">C</span></div>
+    <div class="t-item"><span class="dot dot-f"></span><span class="num">{{ dayTotals().fatG }}</span><span class="muted small">F</span></div>
+  </div>
+
+  @for (meal of MEAL_TYPES; track meal.id) {
+    <div class="card meal-card mt-16">
+      <div class="meal-head">
+        <div class="flex">
+          <span class="meal-emoji">{{ mealEmoji(meal.id) }}</span>
+          <div>
+            <div class="meal-name">{{ meal.label }}</div>
+            <div class="muted small num">{{ mealKcal(entriesByMeal().get(meal.id) ?? []) }} kcal</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" (click)="openAdd(meal.id)">
+          <app-icon name="plus" [size]="15"/> Add
+        </button>
+      </div>
+
+      @if ((entriesByMeal().get(meal.id) ?? []).length === 0) {
+        <p class="muted small meal-empty">Nothing yet — tap “Add” to log {{ meal.label.toLowerCase() === 'snacks' ? 'a snack' : meal.label.toLowerCase() }}.</p>
+      } @else {
+        <div class="entries">
+          @for (e of entriesByMeal().get(meal.id); track e.id) {
+            <div class="entry">
+              <div class="entry-main">
+                <div class="entry-name">{{ e.foodName }} <span class="muted small">×{{ qtyLabel(e.quantity) }}</span></div>
+                <div class="muted small">{{ timeLabel(e.loggedAt) }} · {{ macroText(e) }}</div>
+              </div>
+              <app-quantity-stepper [quantity]="e.quantity" (qtyChange)="setQty(e.id, $event)"/>
+              <div class="entry-kcal num">{{ Math.round(e.calories * e.quantity) }}<span class="small muted"> kcal</span></div>
+              <button class="icon-btn icon-danger" (click)="remove(e.id, e.foodName)" aria-label="Delete entry"><app-icon name="trash" [size]="16"/></button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- ============ ADD FOOD MODAL ============ -->
+@if (modalOpen()) {
+  <app-modal (close)="modalOpen.set(false)">
+    <div modalTitle>Add to {{ mealLabel(activeMeal()) }}</div>
+
+    <div class="segmented mb-12" style="width:100%;display:flex">
+      <button class="grow" [class.active]="tab() === 'search'" (click)="tab.set('search')">Search</button>
+      <button class="grow" [class.active]="tab() === 'quick'" (click)="tab.set('quick')">⚡ Quick log</button>
+      <button class="grow" [class.active]="tab() === 'custom'" (click)="tab.set('custom')">Custom</button>
+    </div>
+
+    @if (tab() === 'search') {
+      <div class="input-group mb-12">
+        <span class="search-icon"><app-icon name="search" [size]="17"/></span>
+        <input class="input" placeholder="Search idli, rice, chicken…" [(ngModel)]="query" autofocus/>
+      </div>
+
+      @if (!pending()) {
+        @if (results().length > 0) {
+          <div class="results">
+            @if (searching()) {
+              <p class="muted small t-center">Searching foods…</p>
+            }
+            @for (f of results(); track f.id) {
+              <button class="food-row" (click)="pick(f)">
+                <span class="food-name">
+                  {{ f.name }}
+                  @if (f.brand) { <span class="muted small">· {{ f.brand }}</span> }
+                  @if (f.source === 'off') { <span class="badge badge-off">barcode</span> }
+                </span>
+                <span class="food-meta">
+                  <span class="num">{{ f.calories }} kcal</span>
+                  <span class="muted small">{{ f.servingLabel }}</span>
+                </span>
+              </button>
+            }
+          </div>
+        } @else if (query().trim()) {
+          <app-empty-state icon="search" title="No foods found" sub="Try another name, or create a custom food."/>
+        } @else {
+          <div class="mb-8"><span class="muted small" style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.08em">Popular &amp; recent</span></div>
+          <div class="chip-row">
+            @for (f of popular(); track f.id) {
+              <button class="chip" (click)="pick(f)">{{ f.name }}</button>
+            }
+          </div>
+        }
+      } @else {
+        <!-- Quantity step -->
+        <div class="qty-box">
+          <div class="flex-between mb-8">
+            <div>
+              <div class="food-name" style="font-weight:800">{{ pending()!.food.name }}</div>
+              <div class="muted small">{{ pending()!.food.servingLabel }} · {{ pending()!.food.calories }} kcal/serving</div>
+            </div>
+            <button class="modal-close" (click)="pending.set(null)"><app-icon name="x" [size]="16"/></button>
+          </div>
+          <div class="flex-between mb-16" style="align-items:flex-end">
+            <div class="flex-col">
+              <span class="muted small">Servings</span>
+              <app-quantity-stepper [quantity]="pending()!.quantity" (qtyChange)="setPendingQty($event)"/>
+            </div>
+            @if (pendingGrams() !== null) {
+              <div class="flex-col">
+                <span class="muted small">Grams</span>
+                <input class="input grams-input" type="number" [ngModel]="pendingGrams()" (ngModelChange)="setPendingGrams($event)" min="1" max="5000" inputmode="numeric" aria-label="Grams"/>
+              </div>
+            }
+            <div class="t-center">
+              <div class="muted small">Total</div>
+              <div class="num" style="font-size:24px">{{ Math.round(pending()!.food.calories * pending()!.quantity) }}</div>
+              <div class="muted small">kcal</div>
+            </div>
+          </div>
+          @if (pendingGrams() !== null) {
+            <p class="muted small t-center mb-8">1 serving = {{ pending()!.food.servingLabel }} · type the grams you actually ate</p>
+          }
+          <div class="macro-preview">
+            <span><span class="dot dot-p"></span> P {{ Math.round(pending()!.food.proteinG * pending()!.quantity) }}g</span>
+            <span><span class="dot dot-c"></span> C {{ Math.round(pending()!.food.carbsG * pending()!.quantity) }}g</span>
+            <span><span class="dot dot-f"></span> F {{ Math.round(pending()!.food.fatG * pending()!.quantity) }}g</span>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block mt-16" (click)="confirmAdd()" [disabled]="saving()">
+            <app-icon name="check" [size]="17"/> Add to {{ mealLabel(activeMeal()) }}
+          </button>
+        </div>
+      }
+    }
+
+    @if (tab() === 'quick') {
+      <div class="field">
+        <label>Type what you ate</label>
+        <textarea class="textarea" rows="3" [ngModel]="quickText()" (ngModelChange)="quickText.set($event)"
+          placeholder="e.g. &quot;I had breakfast 4 idly&quot;&#10;&quot;lunch 100gr rice with 1 cup of tomato curry&quot;&#10;&quot;2 chapathis with some curry&quot;&#10;&quot;4 boiled eggs&quot;&#10;&quot;100 ml thumsup&quot;"></textarea>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block mb-12" (click)="parseQuick()" [disabled]="!quickText().trim() || quickBusy()">
+        {{ quickBusy() ? 'Parsing…' : '⚡ Parse' }}
+      </button>
+
+      @if (quickResult(); as r) {
+        @if (r.items.length === 0) {
+          <app-empty-state icon="search" title="Couldn't recognise any food" sub="Try simpler words, or use the Search tab."/>
+        } @else {
+          @if (!r.meal) {
+            <div class="mb-12">
+              <span class="muted small" style="font-weight:700">Add to meal</span>
+              <div class="segmented mt-8" style="display:flex;width:100%">
+                @for (m of MEAL_TYPES; track m.id) {
+                  <button class="grow" [class.active]="activeMeal() === m.id" (click)="activeMeal.set(m.id)">{{ m.label }}</button>
+                }
+              </div>
+            </div>
+          } @else {
+            <p class="muted small mb-8">Detected meal: <b>{{ mealLabel(r.meal) }}</b></p>
+          }
+
+          <div class="quick-list">
+            @for (item of r.items; track $index) {
+              <div class="entry">
+                <div class="entry-main">
+                  <div class="entry-name">{{ item.food.name }}</div>
+                  <div class="muted small">
+                    {{ quickQtyLabel(item) }} · {{ Math.round(item.food.calories * item.quantity) }} kcal
+                    @if (item.note) { <span style="color:var(--warning)">· {{ item.note }}</span> }
+                  </div>
+                </div>
+                <app-quantity-stepper [quantity]="item.quantity" (qtyChange)="setQuickQty($index, $event)"/>
+                <button class="icon-btn icon-danger" (click)="removeQuick($index)"><app-icon name="trash" [size]="15"/></button>
+              </div>
+            }
+          </div>
+
+          @if (r.unmatched.length > 0) {
+            <p class="muted small mt-8">Couldn't recognise: <b>{{ r.unmatched.join(', ') }}</b> — search those in the Search tab.</p>
+          }
+
+          <button class="btn btn-primary btn-lg btn-block mt-16" (click)="addQuickAll()" [disabled]="saving()">
+            <app-icon name="check" [size]="17"/> Add {{ r.items.length }} item{{ r.items.length > 1 ? 's' : '' }} to {{ mealLabel(activeMeal()) }}
+          </button>
+        }
+      }
+    }
+
+    @if (tab() === 'custom') {
+      <div class="field"><label>Food name</label><input class="input" placeholder="e.g. Home-style biryani" [(ngModel)]="custom.name"/></div>
+      <div class="field"><label>Serving label</label><input class="input" placeholder="e.g. 1 plate (250 g)" [(ngModel)]="custom.servingLabel"/></div>
+      <div class="grid grid-4">
+        <div class="field"><label>Calories</label><input class="input" type="number" [(ngModel)]="custom.calories"/></div>
+        <div class="field"><label>Protein (g)</label><input class="input" type="number" [(ngModel)]="custom.proteinG"/></div>
+        <div class="field"><label>Carbs (g)</label><input class="input" type="number" [(ngModel)]="custom.carbsG"/></div>
+        <div class="field"><label>Fat (g)</label><input class="input" type="number" [(ngModel)]="custom.fatG"/></div>
+      </div>
+      <label class="share-check mb-12">
+        <input type="checkbox" [(ngModel)]="customShared"/>
+        <span>🌍 Share with community <span class="muted small">(helps others find this food)</span></span>
+      </label>
+      <button class="btn btn-primary btn-lg btn-block" (click)="addCustom()">Save &amp; add</button>
+    }
+  </app-modal>
+}

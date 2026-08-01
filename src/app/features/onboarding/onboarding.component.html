@@ -1,0 +1,141 @@
+<div class="onboard">
+  <div class="onboard-card card">
+    <div class="flex-between mb-16">
+      <div class="flex"><app-logo/> <div><div class="brand-name">Arogya</div><div class="muted small">Set up your profile</div></div></div>
+      <div class="steps-num">{{ step() }} / 3</div>
+    </div>
+
+    <div class="progress mt-8 mb-16"><i [style.width.%]="step() * 33.3"></i></div>
+
+    <!-- STEP 1: basics -->
+    @if (step() === 1) {
+      <div class="step">
+        <h2>Tell us about yourself</h2>
+        <p class="muted small mb-16">We use this to calculate your personal calorie &amp; macro targets.</p>
+        <div class="field">
+          <label>Full name <span class="muted small">(from your account)</span></label>
+          <input class="input" [value]="accountName()" disabled placeholder="Your name"/>
+        </div>
+        <div class="field">
+          <label>Nickname <span class="muted small">(optional — shown in the app)</span></label>
+          <input class="input" [(ngModel)]="nickname" placeholder="e.g. Sai, Rocky"/>
+        </div>
+        <div class="field">
+          <label>Sex</label>
+          <div class="segmented" style="display:flex;width:100%">
+            @for (s of sexOptions; track s) {
+              <button type="button" class="grow" [class.active]="sex === s" (click)="sex = s">{{ s | titlecase }}</button>
+            }
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="field">
+            <label>Age</label>
+            <input class="input" type="number" [(ngModel)]="age" min="13" max="100"/>
+          </div>
+          <div class="field">
+            <label>Height (cm)</label>
+            <input class="input" type="number" [(ngModel)]="heightCm" min="100" max="250"/>
+          </div>
+          <div class="field">
+            <label>Weight (kg)</label>
+            <input class="input" type="number" [(ngModel)]="weightKg" min="30" max="300"/>
+          </div>
+        </div>
+        @if (!step1Valid) {
+          <p class="form-error">Name is required; age 13–100, height 100–250 cm, weight 30–300 kg.</p>
+        }
+        <button class="btn btn-primary btn-lg btn-block mt-8" (click)="next()" [disabled]="!step1Valid">Continue</button>
+      </div>
+    }
+
+    <!-- STEP 2: goals -->
+    @if (step() === 2) {
+      <div class="step">
+        <h2>Your goal</h2>
+        <p class="muted small mb-16">Pick your target — targets update automatically.</p>
+        <div class="field">
+          <label>Activity level</label>
+          <div class="opt-list">
+            @for (a of activityOptions; track a.id) {
+              <button type="button" class="opt" [class.sel]="activity === a.id" (click)="activity = a.id">
+                <span class="opt-title">{{ a.label }}</span>
+                <span class="muted small">{{ a.desc }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label>Primary goal</label>
+          <div class="opt-list">
+            @for (g of goalOptions; track g.id) {
+              <button type="button" class="opt" [class.sel]="goal === g.id" (click)="goal = g.id; weeklyTargetKg = GOAL_TARGETS[g.id][0].value">
+                <span class="opt-title">{{ g.label }}</span>
+                <span class="muted small">{{ g.desc }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label>Pace</label>
+          <div class="opt-list">
+            @for (t of GOAL_TARGETS[goal]; track t.value) {
+              <button type="button" class="opt opt-row" [class.sel]="weeklyTargetKg === t.value" (click)="weeklyTargetKg = t.value">
+                <span class="opt-title">{{ t.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="flex" style="gap:10px">
+          <button class="btn btn-ghost btn-lg grow" (click)="back()">Back</button>
+          <button class="btn btn-primary btn-lg grow" (click)="next()">See my targets</button>
+        </div>
+      </div>
+    }
+
+    <!-- STEP 3: preview -->
+    @if (step() === 3 && preview) {
+      <div class="step">
+        <h2>Your daily targets</h2>
+        <p class="muted small mb-16">Based on {{ preview!.bmr }} kcal BMR · {{ preview!.tdee }} kcal maintenance</p>
+
+        <div class="preview-grid">
+          <div class="pv pv-cals">
+            <div class="flex"><app-icon name="flame" [size]="18"/><b>Calories</b></div>
+            <div class="pv-num num">{{ preview!.calories }}</div>
+            <div class="muted small">kcal / day</div>
+          </div>
+          <div class="pv">
+            <div class="flex"><span class="dot dot-p"></span><b>Protein</b></div>
+            <div class="pv-num num">{{ preview!.protein }}g</div>
+          </div>
+          <div class="pv">
+            <div class="flex"><span class="dot dot-c"></span><b>Carbs</b></div>
+            <div class="pv-num num">{{ preview!.carbs }}g</div>
+          </div>
+          <div class="pv">
+            <div class="flex"><span class="dot dot-f"></span><b>Fat</b></div>
+            <div class="pv-num num">{{ preview!.fat }}g</div>
+          </div>
+          <div class="pv">
+            <div class="flex"><span class="dot dot-w"></span><b>Water</b></div>
+            <div class="pv-num num">{{ preview!.waterMl }}<span class="small"> ml</span></div>
+          </div>
+          <div class="pv">
+            <div class="flex"><span class="dot dot-s"></span><b>Steps</b></div>
+            <div class="pv-num num">8,000</div>
+          </div>
+        </div>
+
+        <p class="muted small mt-16">You can change every target later in Profile → Goals.</p>
+
+        <div class="flex" style="gap:10px">
+          <button class="btn btn-ghost btn-lg grow" (click)="back()">Back</button>
+          <button class="btn btn-primary btn-lg grow" (click)="finish()" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Start tracking 🎉' }}
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

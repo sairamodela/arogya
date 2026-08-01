@@ -1,0 +1,34 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+const p = await ctx.newPage();
+p.on('pageerror', e => console.log('PAGEERROR:', String(e).slice(0, 200)));
+p.on('console', m => { const t = m.text(); if (m.type() === 'error' || t.includes('commit') || t.includes('emit')) console.log('CONSOLE[' + m.type() + ']:', t.slice(0, 150)); });
+await p.goto('http://localhost:4201/?demo=1', { waitUntil: 'networkidle' });
+await p.waitForSelector('.bottom-nav');
+await p.locator('.bottom-nav a[href="/diary"]').click();
+await p.waitForSelector('.meal-card');
+await p.locator('.meal-card:has-text("Snacks") button:has-text("Add")').click();
+await p.waitForSelector('.modal');
+await p.fill('.modal input.input', 'boiled egg');
+await p.waitForTimeout(700);
+await p.locator('.food-row:has-text("Boiled Egg")').first().click();
+await p.waitForTimeout(400);
+const qty = p.locator('.modal app-quantity-stepper .qty').first();
+await qty.fill('2');
+await p.waitForTimeout(200);
+console.log('after fill — modal open:', await p.locator('.modal').isVisible().catch(() => 'ERR'));
+console.log('total:', JSON.stringify(await p.locator('.modal .qty-box .num').nth(1).textContent()));
+await qty.press('Enter');
+await p.waitForTimeout(600);
+console.log('after Enter — modal open:', await p.locator('.modal').isVisible().catch(() => 'ERR'));
+console.log('after Enter — url:', p.url());
+console.log('after Enter — total:', JSON.stringify(await p.locator('.modal .qty-box .num').nth(1).textContent().catch(() => 'GONE')));
+// try again with blur instead of enter
+const qty2 = p.locator('.modal app-quantity-stepper .qty').first();
+await qty2.fill('3');
+await p.locator('.modal .qty-box .t-center').click(); // blur
+await p.waitForTimeout(500);
+console.log('after blur — total:', JSON.stringify(await p.locator('.modal .qty-box .num').nth(1).textContent().catch(() => 'GONE')));
+await p.screenshot({ path: '/home/user/qa/debug-enter.png' });
+await b.close();

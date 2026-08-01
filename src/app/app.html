@@ -1,0 +1,80 @@
+<app-toast-host/>
+
+@if (authService.ready()) {
+  @if (authService.user()) {
+    <div class="shell">
+      <!-- Desktop sidebar -->
+      <aside class="sidebar">
+        <div class="side-brand flex" routerLink="/dashboard">
+          <app-logo/>
+          <div>
+            <div class="side-name">Arogya</div>
+            <div class="side-tag muted">health tracker</div>
+          </div>
+        </div>
+
+        <nav class="side-nav">
+          @for (item of nav; track item.path) {
+            <a class="side-link" [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: item.path === '/dashboard'}">
+              <app-icon [name]="item.icon" [size]="19"/>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </nav>
+
+        <div class="side-foot">
+          <button class="side-link" (click)="theme.toggle()">
+            <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="19"/>
+            <span>{{ theme.theme() === 'dark' ? 'Light mode' : 'Dark mode' }}</span>
+          </button>
+          <button class="side-link danger" (click)="logout()">
+            <app-icon name="logout" [size]="19"/>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main column -->
+      <div class="main">
+        <header class="topbar">
+          <div class="topbar-left">
+            <app-logo class="mobile-only"/>
+            <div>
+              <div class="topbar-greet">{{ greeting() }}, {{ firstName() }}</div>
+              <div class="topbar-date muted">{{ prettyDay(data.day()) }}</div>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <button class="icon-btn" (click)="theme.toggle()" title="Toggle theme">
+              <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="18"/>
+            </button>
+            <button class="icon-btn" routerLink="/profile" title="Profile">
+              <app-icon name="user" [size]="18"/>
+            </button>
+          </div>
+        </header>
+
+        <main class="content">
+          <router-outlet/>
+        </main>
+      </div>
+
+      <!-- Mobile bottom nav -->
+      <nav class="bottom-nav">
+        @for (item of nav; track item.path) {
+          <a class="bn-item" [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: item.path === '/dashboard'}">
+            <app-icon [name]="item.icon" [size]="22"/>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    </div>
+  } @else {
+    <router-outlet/>
+  }
+} @else {
+  <div class="splash">
+    <app-logo size="lg"/>
+    <div class="skeleton" style="width:140px;height:14px;margin-top:16px"></div>
+  </div>
+}

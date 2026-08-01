@@ -1,0 +1,57 @@
+<div class="auth-wrap">
+  <div class="auth-brand">
+    <div class="brand-inner">
+      <app-logo size="lg"/>
+      <h1>Start your journey</h1>
+      <p class="tagline">Free forever. Your data stays yours.</p>
+      <ul class="feats">
+        <li><app-icon name="check" [size]="16"/> Smart calorie targets from your body stats</li>
+        <li><app-icon name="check" [size]="16"/> 44+ foods ready, barcode scanning coming</li>
+        <li><app-icon name="check" [size]="16"/> Works on phone &amp; desktop, even offline</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="auth-form-side">
+    <div class="auth-card">
+      <h2>Create account ✨</h2>
+      <p class="muted small mb-16">Takes less than a minute</p>
+
+      @if (confirmPending) {
+        <div class="confirm-box">
+          <app-icon name="check" [size]="18"/>
+          <div>
+            <strong>Almost there!</strong>
+            <p class="small mt-8">We sent a confirmation link to <b>{{ email }}</b>. Click it, then come back and sign in.</p>
+          </div>
+        </div>
+      }
+
+      @if (error && !confirmPending) { <div class="auth-error"><app-icon name="alert" [size]="15"/> {{ error }}</div> }
+
+      @if (!confirmPending) {
+        <form (ngSubmit)="submit()" novalidate>
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" class="input" type="text" placeholder="Your name" [(ngModel)]="name" name="name" autocomplete="name"/>
+          </div>
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" class="input" type="email" placeholder="name@example.com" [(ngModel)]="email" name="email" autocomplete="email" required/>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" class="input" type="password" placeholder="At least 6 characters" [(ngModel)]="password" name="password" autocomplete="new-password" required/>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block mt-8" type="submit" [disabled]="busy()">
+            {{ busy() ? 'Creating account…' : 'Create account' }}
+          </button>
+        </form>
+
+        <p class="muted small t-center mt-16">Already have an account? <a routerLink="/login">Sign in</a></p>
+      } @else {
+        <button class="btn btn-primary btn-lg btn-block mt-16" routerLink="/login">Go to sign in</button>
+      }
+    </div>
+  </div>
+</div>
