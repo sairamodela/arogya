@@ -88,8 +88,8 @@ export class OnboardingComponent {
     this.saving.set(true);
     try {
       const profile = this.profileService.buildProfile({
-        fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: 25,
-        heightCm: 170, weightKg: 65, activityLevel: this.activity, goal: this.goal,
+        fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: 30,
+        heightCm: 175, weightKg: 70, activityLevel: this.activity, goal: this.goal,
         weeklyTargetKg: Number(this.weeklyTargetKg)
       });
       await this.profileService.save(profile, { silent: true });
@@ -109,8 +109,8 @@ export class OnboardingComponent {
   async finish() {
     this.saving.set(true);
     const profile = this.profileService.buildProfile({
-      fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: Number(this.age ?? 25),
-      heightCm: Number(this.heightCm ?? 170), weightKg: Number(this.weightKg ?? 65),
+      fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: Number(this.age ?? 30),
+      heightCm: Number(this.heightCm ?? 175), weightKg: Number(this.weightKg ?? 70),
       activityLevel: this.activity, goal: this.goal, weeklyTargetKg: Number(this.weeklyTargetKg)
     });
     await this.profileService.save(profile, { silent: true });

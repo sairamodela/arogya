@@ -35,7 +35,7 @@
       </div>
 
       @if ((entriesByMeal().get(meal.id) ?? []).length === 0) {
-        <p class="muted small meal-empty">Nothing yet — tap “Add” to log {{ meal.label.toLowerCase() === 'snacks' ? 'a snack' : meal.label.toLowerCase() }}.</p>
+        <p class="muted small meal-empty">Nothing logged yet. Tap “Add” to get started.</p>
       } @else {
         <div class="entries">
           @for (e of entriesByMeal().get(meal.id); track e.id) {
@@ -93,7 +93,7 @@
             }
           </div>
         } @else if (query().trim()) {
-          <app-empty-state icon="search" title="No foods found" sub="Try another name, or create a custom food."/>
+          <app-empty-state icon="search" title="No matches for “{{ query() }}”" sub="Try a different word, or add it as a custom food."/>
         } @else {
           <div class="mb-8"><span class="muted small" style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.08em">Popular &amp; recent</span></div>
           <div class="chip-row">
@@ -151,12 +151,12 @@
           placeholder="e.g. &quot;I had breakfast 4 idly&quot;&#10;&quot;lunch 100gr rice with 1 cup of tomato curry&quot;&#10;&quot;2 chapathis with some curry&quot;&#10;&quot;4 boiled eggs&quot;&#10;&quot;100 ml thumsup&quot;"></textarea>
       </div>
       <button class="btn btn-primary btn-lg btn-block mb-12" (click)="parseQuick()" [disabled]="!quickText().trim() || quickBusy()">
-        {{ quickBusy() ? 'Parsing…' : '⚡ Parse' }}
+        {{ quickBusy() ? 'Reading that…' : 'Understand it' }}
       </button>
 
       @if (quickResult(); as r) {
         @if (r.items.length === 0) {
-          <app-empty-state icon="search" title="Couldn't recognise any food" sub="Try simpler words, or use the Search tab."/>
+          <app-empty-state icon="search" title="I couldn't make sense of that" sub="Try simpler words — “4 idli” or “100 g rice” — or use the Search tab."/>
         } @else {
           @if (!r.meal) {
             <div class="mb-12">

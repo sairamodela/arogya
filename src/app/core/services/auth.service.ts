@@ -65,9 +65,11 @@ export class AuthService {
     if (data.user) this.user.set(mapUser(data.user));
   }
 
-  async register(name: string, email: string, password: string): Promise<void> {
+  async register(firstName: string, lastName: string, email: string, password: string): Promise<void> {
     const { error } = await this.supabase.getClient()!.auth.signUp({
-      email, password, options: { data: { full_name: name } }
+      email, password, options: {
+        data: { first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`.trim() }
+      }
     });
     if (error) throw new Error(prettyAuthError(error.message));
     // If email confirmation is enabled, there is no session yet — tell the user.
@@ -76,16 +78,20 @@ export class AuthService {
     this.user.set(mapUser(data.user));
   }
 
-  async logout() {
+  async logout(silent = false) {
     await this.supabase.getClient()!.auth.signOut();
     this.user.set(null);
-    this.toast.show('Signed out. See you soon!', 'info');
+    if (!silent) {
+      this.toast.show('Signed out. See you soon!', 'info');
+    }
     this.router.navigate(['/login']);
   }
 }
 
 function mapUser(u: any): SessionUser {
-  return { id: u.id, email: u.email ?? '', name: u.user_metadata?.['full_name'] };
+  const m = u.user_metadata ?? {};
+  const name = m.full_name || [m.first_name, m.last_name].filter(Boolean).join(' ') || undefined;
+  return { id: u.id, email: u.email ?? '', name };
 }
 
 function prettyAuthError(msg: string): string {

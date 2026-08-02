@@ -13,8 +13,8 @@
 
   @if (!profile()) {
     <div class="card t-center" style="padding:28px">
-      <p><b>Welcome to Arogya! 👋</b></p>
-      <p class="muted small mt-8 mb-16">Set up your profile to get personal calorie &amp; macro targets.</p>
+      <p><b>Welcome to Arogya</b></p>
+      <p class="muted small mt-8 mb-16">Tell us a little about yourself and we'll set your daily targets.</p>
       <a class="btn btn-primary" routerLink="/onboarding">Set up my profile</a>
     </div>
   }
@@ -90,7 +90,7 @@
       <a class="subtitle" routerLink="/diary">open diary →</a>
     </div>
     @if (entriesCount() === 0) {
-      <app-empty-state icon="utensils" title="Nothing logged yet" sub="Add your first meal in the diary — takes 10 seconds.">
+      <app-empty-state icon="utensils" title="No meals logged yet today" sub="Head to the diary and add your first one — it takes about 10 seconds.">
         <a class="btn btn-primary btn-sm mt-8" routerLink="/diary">Log a meal</a>
       </app-empty-state>
     } @else {

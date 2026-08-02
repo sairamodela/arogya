@@ -17,7 +17,8 @@ export class RegisterComponent {
   protected readonly authService = this.auth;
   private router = inject(Router);
 
-  name = '';
+  firstName = '';
+  lastName = '';
   email = '';
   password = '';
   error = '';
@@ -26,13 +27,15 @@ export class RegisterComponent {
 
   async submit() {
     this.error = '';
-    if (!this.name.trim()) { this.error = 'Please enter your full name.'; return; }
+    if (!this.firstName.trim()) { this.error = 'Please enter your first name.'; return; }
     if (!this.email) { this.error = 'Please enter your email.'; return; }
     if (this.password.length < 6) { this.error = 'Password must be at least 6 characters.'; return; }
     this.busy.set(true);
     try {
-      await this.auth.register(this.name, this.email, this.password);
-      this.router.navigate(['/onboarding']);
+      await this.auth.register(this.firstName.trim(), this.lastName.trim(), this.email, this.password);
+      // Log out after registration so user must login again
+      await this.auth.logout(true);
+      this.router.navigate(['/login']);
     } catch (e: any) {
       if (e.message === '__confirm__') {
         this.confirmPending = true;

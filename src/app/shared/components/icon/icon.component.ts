@@ -4,7 +4,8 @@ export type IconName =
   | 'dashboard' | 'utensils' | 'droplet' | 'footprints' | 'scale' | 'calendar' | 'user'
   | 'plus' | 'search' | 'x' | 'sun' | 'moon' | 'logout' | 'chevron-left' | 'chevron-right'
   | 'flame' | 'clock' | 'walk' | 'dumbbell' | 'edit' | 'trash' | 'check' | 'leaf'
-  | 'apple' | 'cookie' | 'sunrise' | 'trend-up' | 'target' | 'alert' | 'sparkle' | 'download' | 'camera' | 'barcode';
+  | 'apple' | 'cookie' | 'sunrise' | 'trend-up' | 'target' | 'alert' | 'sparkle' | 'download' | 'camera' | 'barcode'
+  | 'heart' | 'book';
 
 const PATHS: Record<IconName, string> = {
   dashboard: 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',
@@ -39,7 +40,9 @@ const PATHS: Record<IconName, string> = {
   sparkle: 'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-  barcode: 'M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14'
+  barcode: 'M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14',
+  heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
+  book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'
 };
 
 @Component({

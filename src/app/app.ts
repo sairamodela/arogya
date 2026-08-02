@@ -37,8 +37,8 @@ export class App {
   protected readonly nav: NavItem[] = [
     { path: '/dashboard', label: 'Home', icon: 'dashboard' },
     { path: '/diary', label: 'Diary', icon: 'utensils' },
-    { path: '/health', label: 'Health', icon: 'droplet' },
-    { path: '/history', label: 'History', icon: 'calendar' },
+    { path: '/health', label: 'Health', icon: 'heart' },
+    { path: '/history', label: 'History', icon: 'clock' },
     { path: '/profile', label: 'Profile', icon: 'user' }
   ];
 

@@ -3,12 +3,12 @@
     <div class="brand-inner">
       <app-logo size="lg"/>
       <h1>Arogya</h1>
-      <p class="tagline">Track your food, water &amp; health — one tap at a time.</p>
+      <p class="tagline">Your everyday health tracker — log food, water and more in seconds.</p>
       <ul class="feats">
-        <li><app-icon name="flame" [size]="16"/> Calorie &amp; macro tracking</li>
-        <li><app-icon name="droplet" [size]="16"/> Water &amp; step goals</li>
-        <li><app-icon name="trend-up" [size]="16"/> Weight &amp; progress insights</li>
-        <li><app-icon name="leaf" [size]="16"/> Indian food database included</li>
+        <li><app-icon name="flame" [size]="16"/> Calories &amp; macros, auto-tracked</li>
+        <li><app-icon name="droplet" [size]="16"/> Water &amp; step goals that make sense</li>
+        <li><app-icon name="trend-up" [size]="16"/> Weight trends that keep you honest</li>
+        <li><app-icon name="leaf" [size]="16"/> Indian dishes included from day one</li>
       </ul>
     </div>
   </div>
@@ -27,8 +27,8 @@
           <p class="small">See <b>docs/SUPABASE_SETUP.md</b> for the full guide.</p>
         </div>
       }
-      <h2>Welcome back 👋</h2>
-      <p class="muted small mb-16">Sign in to continue tracking</p>
+      <h2>Welcome back</h2>
+      <p class="muted small mb-16">Good to see you again</p>
 
       @if (error) { <div class="auth-error"><app-icon name="alert" [size]="15"/> {{ error }}</div> }
 
@@ -46,7 +46,7 @@
         </button>
       </form>
 
-      <p class="muted small t-center mt-16">New here? <a routerLink="/register">Create an account</a></p>
+      <p class="muted small t-center mt-16">New to Arogya? <a routerLink="/register">Create an account</a></p>
 
     </div>
   </div>

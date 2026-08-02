@@ -1,7 +1,7 @@
 <div class="onboard">
   <div class="onboard-card card">
     <div class="flex-between mb-16">
-      <div class="flex"><app-logo/> <div><div class="brand-name">Arogya</div><div class="muted small">Set up your profile</div></div></div>
+      <div class="flex"><app-logo/> <div><div class="brand-name">Arogya</div><div class="muted small">Get set up</div></div></div>
       <div class="flex">
         <div class="steps-num">{{ step() }} / 3</div>
         <button class="skip-btn" (click)="skip()" [disabled]="saving()" title="Skip for now" aria-label="Skip onboarding">✕</button>
@@ -13,15 +13,15 @@
     <!-- STEP 1: basics -->
     @if (step() === 1) {
       <div class="step">
-        <h2>Tell us about yourself</h2>
-        <p class="muted small mb-16">We use this to calculate your personal calorie &amp; macro targets.</p>
+        <h2>A few details about you</h2>
+        <p class="muted small mb-16">This helps us set calorie and macro targets that actually fit you.</p>
         <div class="field">
           <label>Full name <span class="muted small">(from your account)</span></label>
           <input class="input" [value]="accountName()" disabled placeholder="Your name"/>
         </div>
         <div class="field">
           <label>Nickname <span class="muted small">(optional — shown in the app)</span></label>
-          <input class="input" [(ngModel)]="nickname" placeholder="e.g. Sai, Rocky"/>
+          <input class="input" [(ngModel)]="nickname" placeholder="Enter a nickname"/>
         </div>
         <div class="field">
           <label>Sex</label>
@@ -34,15 +34,15 @@
         <div class="grid grid-3">
           <div class="field">
             <label>Age</label>
-            <input class="input" type="number" [(ngModel)]="age" min="13" max="100" placeholder="e.g. 25"/>
+            <input class="input" type="number" [(ngModel)]="age" min="13" max="100" placeholder="Enter age"/>
           </div>
           <div class="field">
             <label>Height (cm)</label>
-            <input class="input" type="number" [(ngModel)]="heightCm" min="100" max="250" placeholder="e.g. 170"/>
+            <input class="input" type="number" [(ngModel)]="heightCm" min="100" max="250" placeholder="Enter height"/>
           </div>
           <div class="field">
             <label>Weight (kg)</label>
-            <input class="input" type="number" [(ngModel)]="weightKg" min="30" max="300" placeholder="e.g. 65"/>
+            <input class="input" type="number" [(ngModel)]="weightKg" min="30" max="300" placeholder="Enter weight"/>
           </div>
         </div>
         @if (!step1Valid) {
@@ -55,8 +55,8 @@
     <!-- STEP 2: goals -->
     @if (step() === 2) {
       <div class="step">
-        <h2>Your goal</h2>
-        <p class="muted small mb-16">Pick your target — targets update automatically.</p>
+        <h2>What are you aiming for?</h2>
+        <p class="muted small mb-16">Choose a pace that feels doable — you can change it anytime.</p>
         <div class="field">
           <label>Activity level</label>
           <div class="opt-list">
@@ -130,12 +130,12 @@
           </div>
         </div>
 
-        <p class="muted small mt-16">You can change every target later in Profile → Goals.</p>
+        <p class="muted small mt-16">You can fine-tune any of these later in Profile.</p>
 
         <div class="flex" style="gap:10px">
           <button class="btn btn-ghost btn-lg grow" (click)="back()">Back</button>
           <button class="btn btn-primary btn-lg grow" (click)="finish()" [disabled]="saving()">
-            {{ saving() ? 'Saving…' : 'Start tracking 🎉' }}
+            {{ saving() ? 'Saving…' : 'Done — take me to the app' }}
           </button>
         </div>
       </div>

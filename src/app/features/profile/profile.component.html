@@ -35,7 +35,13 @@
         <div class="stat-row"><span class="muted">Fat</span><span class="num">{{ profile()?.fatTarget }} g</span></div>
         <div class="stat-row"><span class="muted">Water</span><span class="num">{{ profile()?.waterTargetMl }} ml</span></div>
         <div class="stat-row"><span class="muted">Steps</span><span class="num">{{ profile()?.stepTarget }}</span></div>
-        <button class="btn btn-ghost btn-sm mt-12" (click)="resetTargets()">↺ Reset to recommended</button>
+        @if (targetsCustomised()) {
+          <button class="btn btn-outline btn-sm mt-12" (click)="resetTargets()" [disabled]="resetBusy()">
+            ↺ {{ resetBusy() ? 'Resetting…' : 'Reset to recommended' }}
+          </button>
+        } @else {
+          <p class="muted small mt-12">Your targets follow your recommended plan. Customise any value to take control.</p>
+        }
       </div>
     </div>
   } @else {
@@ -43,8 +49,9 @@
     <div class="card">
       <div class="card-title">Edit profile</div>
       <div class="grid grid-2">
-        <div class="field"><label>Full name</label><input class="input" [(ngModel)]="form.fullName"/></div>
-        <div class="field"><label>Nickname (shown in the app)</label><input class="input" [(ngModel)]="form.nickname" placeholder="e.g. Sai, Rocky"/></div>
+        <div class="field"><label>First name</label><input class="input" [(ngModel)]="form.firstName" placeholder="Enter first name"/></div>
+        <div class="field"><label>Last name</label><input class="input" [(ngModel)]="form.lastName" placeholder="Enter last name"/></div>
+        <div class="field"><label>Nickname (shown in the app)</label><input class="input" [(ngModel)]="form.nickname" placeholder="Enter nickname"/></div>
         <div class="field">
           <label>Sex</label>
           <select class="select" [(ngModel)]="form.sex">
@@ -109,6 +116,6 @@
 
   <div class="card mt-16">
     <div class="card-title">About</div>
-    <p class="muted small">Arogya v2.0 · All your data is stored securely in Supabase cloud — nothing is kept on this device.</p>
+    <p class="muted small">Arogya · v2.1 — All your data lives in the cloud, so it follows you across devices. Nothing is stored on this phone.</p>
   </div>
 </div>
