@@ -2,7 +2,10 @@
   <div class="onboard-card card">
     <div class="flex-between mb-16">
       <div class="flex"><app-logo/> <div><div class="brand-name">Arogya</div><div class="muted small">Set up your profile</div></div></div>
-      <div class="steps-num">{{ step() }} / 3</div>
+      <div class="flex">
+        <div class="steps-num">{{ step() }} / 3</div>
+        <button class="skip-btn" (click)="skip()" [disabled]="saving()" title="Skip for now" aria-label="Skip onboarding">✕</button>
+      </div>
     </div>
 
     <div class="progress mt-8 mb-16"><i [style.width.%]="step() * 33.3"></i></div>
@@ -31,15 +34,15 @@
         <div class="grid grid-3">
           <div class="field">
             <label>Age</label>
-            <input class="input" type="number" [(ngModel)]="age" min="13" max="100"/>
+            <input class="input" type="number" [(ngModel)]="age" min="13" max="100" placeholder="e.g. 25"/>
           </div>
           <div class="field">
             <label>Height (cm)</label>
-            <input class="input" type="number" [(ngModel)]="heightCm" min="100" max="250"/>
+            <input class="input" type="number" [(ngModel)]="heightCm" min="100" max="250" placeholder="e.g. 170"/>
           </div>
           <div class="field">
             <label>Weight (kg)</label>
-            <input class="input" type="number" [(ngModel)]="weightKg" min="30" max="300"/>
+            <input class="input" type="number" [(ngModel)]="weightKg" min="30" max="300" placeholder="e.g. 65"/>
           </div>
         </div>
         @if (!step1Valid) {

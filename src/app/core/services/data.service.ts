@@ -1,6 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Backend } from './backend';
-import { LocalBackend, SupabaseBackend } from './backend';
+import { SupabaseBackend } from './backend';
 import { AuthService } from './auth.service';
 import type { DayTotals, ExerciseLog, MealEntry, WaterLog, WeightLog } from '../models';
 import { addDays, isoNow, todayKey, uid } from '../date-utils';
@@ -8,7 +7,6 @@ import { ToastService } from './toast.service';
 
 @Injectable({ providedIn: 'root' })
 export class DataService {
-  private local = inject(LocalBackend);
   private supabase = inject(SupabaseBackend);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
@@ -40,18 +38,36 @@ export class DataService {
   readonly stepsToday = computed(() => this.exerciseLogs().filter(e => e.type === 'steps').reduce((s, e) => s + (e.steps ?? 0), 0));
   readonly exerciseCalories = computed(() => this.exerciseLogs().filter(e => e.type !== 'steps').reduce((s, e) => s + e.calories, 0));
 
-  private backend(): Backend {
-    return this.supabase.getClient() ? this.supabase : this.local;
-  }
+  /** Most recently logged food NAMES (from actual diary data — nothing stored locally).
+   *  By name, not id: app seed foods have string ids that don't exist in the DB,
+   *  so entries are stored with food_item_id = null and the name is the stable key. */
+  readonly recentFoodNames = computed(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    for (let i = this.mealEntries().length - 1; i >= 0; i--) {
+      const name = this.mealEntries()[i].foodName;
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        names.push(name);
+        if (names.length >= 12) break;
+      }
+    }
+    return names;
+  });
 
-  private get uid(): string { return this.auth.user()?.id ?? 'anonymous'; }
+  private get uid(): string {
+    const id = this.auth.user()?.id;
+    if (!id) throw new Error('Not signed in.');
+    return id;
+  }
 
   /** Load everything for the currently selected day. */
   async loadDay(day = this.day()): Promise<void> {
+    if (!this.auth.user()) return;
     this.day.set(day);
     this.loading.set(true);
     try {
-      const b = this.backend();
+      const b = this.supabase;
       const [meals, water, exercise, weight] = await Promise.all([
         b.listMealEntries(this.uid, day, day),
         b.listWaterLogs(this.uid, day),
@@ -79,7 +95,7 @@ export class DataService {
       fiberG: partial.fiberG ?? 0, sugarG: partial.sugarG ?? 0,
       loggedAt: partial.loggedAt ?? `${this.day()}T${timeNow()}`
     };
-    await this.backend().saveMealEntry(this.uid, entry);
+    await this.supabase.saveMealEntry(this.uid, entry);
     await this.loadDay();
     return entry;
   }
@@ -87,53 +103,53 @@ export class DataService {
   async updateMealQuantity(id: string, quantity: number) {
     const entry = this.mealEntries().find(e => e.id === id);
     if (!entry || quantity <= 0) return;
-    await this.backend().saveMealEntry(this.uid, { ...entry, quantity });
+    await this.supabase.saveMealEntry(this.uid, { ...entry, quantity });
     await this.loadDay();
   }
 
   async deleteMeal(id: string) {
-    await this.backend().deleteMealEntry(this.uid, id);
+    await this.supabase.deleteMealEntry(this.uid, id);
     await this.loadDay();
   }
 
   // ---------- Water ----------
   async addWater(amountMl: number) {
-    await this.backend().addWaterLog(this.uid, { id: uid(), amountMl, loggedAt: isoNow() });
+    await this.supabase.addWaterLog(this.uid, { id: uid(), amountMl, loggedAt: isoNow() });
     await this.loadDay();
   }
 
   async undoWater() {
     const last = this.waterLogs().at(-1);
     if (!last) return;
-    await this.backend().deleteWaterLog(this.uid, last.id);
+    await this.supabase.deleteWaterLog(this.uid, last.id);
     await this.loadDay();
   }
 
   // ---------- Weight ----------
   async addWeight(weightKg: number) {
-    await this.backend().addWeightLog(this.uid, { id: uid(), weightKg, loggedAt: isoNow() });
+    await this.supabase.addWeightLog(this.uid, { id: uid(), weightKg, loggedAt: isoNow() });
     await this.loadDay();
   }
 
   async deleteWeight(id: string) {
-    await this.backend().deleteWeightLog(this.uid, id);
+    await this.supabase.deleteWeightLog(this.uid, id);
     await this.loadDay();
   }
 
   // ---------- Exercise ----------
   async addExercise(e: Omit<ExerciseLog, 'id' | 'loggedAt'> & { loggedAt?: string }) {
-    await this.backend().addExerciseLog(this.uid, { ...e, id: uid(), loggedAt: e.loggedAt ?? isoNow() });
+    await this.supabase.addExerciseLog(this.uid, { ...e, id: uid(), loggedAt: e.loggedAt ?? isoNow() });
     await this.loadDay();
   }
 
   async deleteExercise(id: string) {
-    await this.backend().deleteExerciseLog(this.uid, id);
+    await this.supabase.deleteExerciseLog(this.uid, id);
     await this.loadDay();
   }
 
   /** Weekly calorie totals for the last 7 days ending at `day`. */
   async weeklyCalories(day: string): Promise<{ day: string; calories: number }[]> {
-    const b = this.backend();
+    const b = this.supabase;
     const from = addDays(day, -6);
     const all = await b.listMealEntries(this.uid, from, day);
     const map = new Map<string, number>();

@@ -14,6 +14,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class RegisterComponent {
   private auth = inject(AuthService);
+  protected readonly authService = this.auth;
   private router = inject(Router);
 
   name = '';

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ProfileService } from '../../core/services/profile.service';
+import { ToastService } from '../../core/services/toast.service';
 import { NutritionCalculator, GOAL_TARGETS } from '../../core/nutrition';
 import type { ActivityLevel, Goal, Profile, Sex } from '../../core/models';
 import { LogoComponent } from '../../shared/components/logo/logo.component';
@@ -20,6 +21,7 @@ export class OnboardingComponent {
   private auth = inject(AuthService);
   private profileService = inject(ProfileService);
   private router = inject(Router);
+  private toast = inject(ToastService);
 
   /** Full name comes from the account — shown read-only, never re-entered. */
   readonly accountName = computed(() => this.auth.user()?.name ?? '');
@@ -40,12 +42,12 @@ export class OnboardingComponent {
     { id: 'gain', label: 'Gain weight', desc: 'Calorie surplus' }
   ];
 
-  // form state
+  // form state — all EMPTY (placeholder guidance in the UI, no fake pre-filled data)
   nickname = '';
   sex: Sex = 'male';
-  age = 25;
-  heightCm = 170;
-  weightKg = 65;
+  age: number | null = null;
+  heightCm: number | null = null;
+  weightKg: number | null = null;
   activity: ActivityLevel = 'moderate';
   goal: Goal = 'lose';
   weeklyTargetKg = -0.5;
@@ -57,7 +59,9 @@ export class OnboardingComponent {
   // it reads changes, but these form fields are plain properties, so a computed
   // would stay frozen at its initial value and the button would never enable.
   get step1Valid(): boolean {
-    return this.age >= 13 && this.age <= 100 && this.heightCm >= 100 && this.heightCm <= 250 && this.weightKg >= 30 && this.weightKg <= 300;
+    return this.age !== null && this.age >= 13 && this.age <= 100
+      && this.heightCm !== null && this.heightCm >= 100 && this.heightCm <= 250
+      && this.weightKg !== null && this.weightKg >= 30 && this.weightKg <= 300;
   }
 
   get preview() {
@@ -67,7 +71,35 @@ export class OnboardingComponent {
       activityLevel: this.activity, goal: this.goal, weeklyTargetKg: this.weeklyTargetKg,
       calorieTarget: 0, proteinTarget: 0, carbsTarget: 0, fatTarget: 0, waterTargetMl: 0, stepTarget: 0, isCustomTargets: false
     } as Profile);
-    return { ...r, waterMl: NutritionCalculator.waterGoalMl(Number(this.weightKg), this.activity) };
+    return { ...r, waterMl: NutritionCalculator.waterGoalMl(Number(this.weightKg ?? 0), this.activity) };
+  }
+
+  constructor() {
+    // Already onboarded (e.g. visiting /onboarding directly) → go to dashboard
+    if (this.profileService.profile()) {
+      void this.router.navigate(['/dashboard']);
+    }
+  }
+
+  /** ✕ Skip — create a sensible default profile so nothing is asked again.
+   *  The user can complete details anytime in Profile → Edit. */
+  async skip() {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      const profile = this.profileService.buildProfile({
+        fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: 25,
+        heightCm: 170, weightKg: 65, activityLevel: this.activity, goal: this.goal,
+        weeklyTargetKg: Number(this.weeklyTargetKg)
+      });
+      await this.profileService.save(profile, { silent: true });
+      this.toast.show('Profile set up with defaults — complete it anytime in Profile', 'info');
+      void this.router.navigate(['/dashboard']);
+    } catch (e) {
+      console.error('skip failed', e);
+      this.toast.show('Could not save profile', 'error');
+      this.saving.set(false);
+    }
   }
 
   next() { if (this.step() < 3) this.step.update(s => s + 1); }
@@ -77,8 +109,8 @@ export class OnboardingComponent {
   async finish() {
     this.saving.set(true);
     const profile = this.profileService.buildProfile({
-      fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: Number(this.age),
-      heightCm: Number(this.heightCm), weightKg: Number(this.weightKg),
+      fullName: this.accountName(), nickname: this.nickname.trim(), sex: this.sex, age: Number(this.age ?? 25),
+      heightCm: Number(this.heightCm ?? 170), weightKg: Number(this.weightKg ?? 65),
       activityLevel: this.activity, goal: this.goal, weeklyTargetKg: Number(this.weeklyTargetKg)
     });
     await this.profileService.save(profile, { silent: true });

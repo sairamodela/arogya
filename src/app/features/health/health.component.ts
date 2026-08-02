@@ -88,36 +88,60 @@ export class HealthComponent {
     return pts.map(pt => `${pt.x},${pt.y}`).join(' ');
   });
 
-  async addWater(amount: number) { await this.data.addWater(amount); }
-  async undoWater() { await this.data.undoWater(); }
+  async addWater(amount: number) {
+    try { await this.data.addWater(amount); }
+    catch (e) { console.error(e); this.toast.show('Could not save water — try again', 'error'); }
+  }
+  async undoWater() {
+    try { await this.data.undoWater(); }
+    catch (e) { console.error(e); this.toast.show('Could not undo — try again', 'error'); }
+  }
 
   async logSteps() {
     const steps = this.stepsInput();
     if (steps <= 0) return;
-    const w = this.walking();
-    await this.data.addExercise({ type: 'steps', steps, calories: w?.calories ?? 0, distanceKm: w?.distanceKm });
-    this.stepsInput.set(0);
-    this.toast.show('Steps logged');
+    try {
+      const w = this.walking();
+      await this.data.addExercise({ type: 'steps', steps, calories: w?.calories ?? 0, distanceKm: w?.distanceKm });
+      this.stepsInput.set(0);
+      this.toast.show('Steps logged');
+    } catch (e) {
+      console.error(e);
+      this.toast.show('Could not save steps — try again', 'error');
+    }
   }
 
   async logWorkout(name: string, durationMin: number, met: number) {
     const p = this.profile();
     if (!p) return;
-    const kcal = Math.round(NutritionCalculator.activityKcalPerMin(met, p.weightKg) * durationMin);
-    await this.data.addExercise({ type: 'gym', name, durationMin, calories: kcal });
-    this.toast.show(`Logged ${name} — ~${kcal} kcal burned`);
+    try {
+      const kcal = Math.round(NutritionCalculator.activityKcalPerMin(met, p.weightKg) * durationMin);
+      await this.data.addExercise({ type: 'gym', name, durationMin, calories: kcal });
+      this.toast.show(`Logged ${name} — ~${kcal} kcal burned`);
+    } catch (e) {
+      console.error(e);
+      this.toast.show('Could not save workout — try again', 'error');
+    }
   }
 
   async logWeight() {
     const w = Number(this.weightInput());
     const p = this.profile();
     if (!w || w < 25 || w > 400) { this.toast.show('Enter a valid weight', 'error'); return; }
-    await this.data.addWeight(w);
-    if (p && Math.abs(p.weightKg - w) > 0.05) {
-      await this.profileService.save({ ...p, weightKg: w }, { silent: true });
+    try {
+      await this.data.addWeight(w);
+      if (p && Math.abs(p.weightKg - w) > 0.05) {
+        await this.profileService.save({ ...p, weightKg: w }, { silent: true });
+      }
+      this.toast.show('Weight logged');
+    } catch (e) {
+      console.error(e);
+      this.toast.show('Could not save weight — try again', 'error');
     }
-    this.toast.show('Weight logged');
   }
 
-  async removeExercise(id: string) { await this.data.deleteExercise(id); }
+  async removeExercise(id: string) {
+    try { await this.data.deleteExercise(id); }
+    catch (e) { console.error(e); this.toast.show('Could not delete — try again', 'error'); }
+  }
 }

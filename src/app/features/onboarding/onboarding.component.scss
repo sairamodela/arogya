@@ -27,3 +27,12 @@
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot-p { background: var(--protein); } .dot-c { background: var(--carbs); }
 .dot-f { background: var(--fat); } .dot-w { background: var(--water); } .dot-s { background: var(--primary); }
+
+.skip-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: none;
+  background: var(--surface-2); color: var(--text-2); font-size: 14px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all .15s var(--ease);
+}
+.skip-btn:hover { background: var(--surface-3); color: var(--text); }
+.skip-btn:disabled { opacity: .5; }

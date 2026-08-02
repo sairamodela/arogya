@@ -14,6 +14,12 @@
 
   <div class="auth-form-side">
     <div class="auth-card">
+      @if (!authService.configured) {
+        <div class="setup-warn">
+          <div class="setup-title"><app-icon name="alert" [size]="17"/> Database not connected</div>
+          <p class="small">Connect Supabase first — see <b>docs/SUPABASE_SETUP.md</b>.</p>
+        </div>
+      }
       <h2>Create account ✨</h2>
       <p class="muted small mb-16">Takes less than a minute</p>
 

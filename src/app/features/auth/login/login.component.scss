@@ -31,3 +31,10 @@
   .auth-wrap { grid-template-columns: 1fr 1fr; }
   .auth-brand { display: flex; align-items: center; }
 }
+
+.setup-warn {
+  background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .35);
+  border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 16px;
+}
+.setup-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; color: var(--warning); margin-bottom: 6px; }
+.setup-warn ol { margin: 6px 0 6px 18px; padding: 0; line-height: 1.7; }

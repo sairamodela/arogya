@@ -1,30 +1,26 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Backend } from './backend';
-import { LocalBackend, SupabaseBackend } from './backend';
+import { SupabaseBackend } from './backend';
 import { AuthService } from './auth.service';
-import { StorageService } from './storage.service';
 import type { FoodItem } from '../models';
 import { uid } from '../date-utils';
 import { SEED_FOODS } from './seed-foods';
 
 @Injectable({ providedIn: 'root' })
 export class FoodService {
-  private local = inject(LocalBackend);
   private supabase = inject(SupabaseBackend);
   private auth = inject(AuthService);
-  private storage = inject(StorageService);
 
   readonly customFoods = signal<FoodItem[]>([]);
   readonly loaded = signal(false);
 
-  /** Recently added food ids (across all days) — for quick add. */
-  private readonly recentIds = signal<string[]>(this.storage.get<string[]>('arogya_recent_foods') ?? []);
-
-  private backend(): Backend { return this.supabase.getClient() ? this.supabase : this.local; }
-  private get uid(): string { return this.auth.user()?.id ?? 'anonymous'; }
+  private get uid(): string {
+    const id = this.auth.user()?.id;
+    if (!id) throw new Error('Not signed in.');
+    return id;
+  }
 
   async load() {
-    try { this.customFoods.set(await this.backend().listCustomFoods(this.uid)); }
+    try { this.customFoods.set(await this.supabase.listCustomFoods(this.uid)); }
     catch (e) { console.error('custom foods load failed', e); }
     this.loaded.set(true);
   }
@@ -149,16 +145,17 @@ export class FoodService {
     return null;
   }
 
-  popular(): FoodItem[] {
-    const byId = new Map([...SEED_FOODS, ...this.customFoods()].map(f => [f.id, f]));
-    const recent = this.recentIds().map(id => byId.get(id)).filter((f): f is FoodItem => !!f);
+  popular(recentNames: string[] = []): FoodItem[] {
+    const all = [...SEED_FOODS, ...this.customFoods()];
+    const byName = new Map(all.map(f => [f.name.toLowerCase(), f]));
+    const recent = recentNames.map(n => byName.get(n.toLowerCase())).filter((f): f is FoodItem => !!f);
     const fallback = SEED_FOODS.filter(f => ['banana', 'egg', 'rice', 'chai'].some(k => f.id.includes(k)));
     return [...recent, ...fallback].slice(0, 8);
   }
 
   async addCustom(f: Omit<FoodItem, 'id' | 'source'>, shared = false): Promise<FoodItem> {
     const item: FoodItem = { ...f, id: uid(), source: 'user', shared };
-    await this.backend().saveCustomFood(this.uid, item);
+    await this.supabase.saveCustomFood(this.uid, item);
     this.customFoods.update(list => [...list, item]);
     return item;
   }
@@ -169,13 +166,8 @@ export class FoodService {
   }
 
   async removeCustom(id: string) {
-    await this.backend().deleteCustomFood(this.uid, id);
+    await this.supabase.deleteCustomFood(this.uid, id);
     this.customFoods.update(list => list.filter(f => f.id !== id));
   }
 
-  trackRecent(id: string) {
-    const list = [id, ...this.recentIds().filter(x => x !== id)].slice(0, 12);
-    this.recentIds.set(list);
-    this.storage.set('arogya_recent_foods', list);
-  }
 }

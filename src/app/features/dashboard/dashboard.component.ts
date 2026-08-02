@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DataService } from '../../core/services/data.service';
 import { ProfileService } from '../../core/services/profile.service';
+import { ToastService } from '../../core/services/toast.service';
 import { NutritionCalculator } from '../../core/nutrition';
 import { CalorieRingComponent } from '../../shared/components/calorie-ring/calorie-ring.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -19,6 +20,7 @@ import { MEAL_TYPES, type MealEntry } from '../../core/models';
 export class DashboardComponent {
   private data = inject(DataService);
   private profileService = inject(ProfileService);
+  private toast = inject(ToastService);
 
   protected readonly dataService = this.data;
   protected readonly profile = this.profileService.profile;
@@ -81,9 +83,20 @@ export class DashboardComponent {
   nextDay() { this.data.loadDay(addDays(this.data.day(), 1)); }
   today() { this.data.loadDay(); }
 
-  async addWater() { await this.data.addWater(250); }
-  async undoWater() { await this.data.undoWater(); }
+  async addWater() {
+    try { await this.data.addWater(250); }
+    catch (e) { console.error(e); this.toast.show('Could not save water — try again', 'error'); }
+  }
+  async undoWater() {
+    try { await this.data.undoWater(); }
+    catch (e) { console.error(e); this.toast.show('Could not undo — try again', 'error'); }
+  }
   async addSteps(amount: number) {
-    await this.data.addExercise({ type: 'steps', steps: amount, calories: Math.round((amount / 2000) * 100) });
+    try {
+      await this.data.addExercise({ type: 'steps', steps: amount, calories: Math.round((amount / 2000) * 100) });
+    } catch (e) {
+      console.error(e);
+      this.toast.show('Could not save steps — try again', 'error');
+    }
   }
 }

@@ -5,7 +5,6 @@ import { ProfileService } from './core/services/profile.service';
 import { DataService } from './core/services/data.service';
 import { FoodService } from './core/services/food.service';
 import { ThemeService } from './core/services/theme.service';
-import { ToastService } from './core/services/toast.service';
 import { IconComponent, IconName } from './shared/components/icon/icon.component';
 import { LogoComponent } from './shared/components/logo/logo.component';
 import { ToastHostComponent } from './shared/components/toast-host/toast-host.component';
@@ -26,7 +25,6 @@ export class App {
   private dataSvc = inject(DataService);
   private foodSvc = inject(FoodService);
   private themeSvc = inject(ThemeService);
-  private toastSvc = inject(ToastService);
   private routerSvc = inject(Router);
 
   protected readonly authService = this.authSvc;
@@ -74,11 +72,6 @@ export class App {
         this.dataSvc.weightLogs.set([]);
       }
     });
-
-    // skip demo param after seeding
-    if (new URLSearchParams(window.location.search).get('demo') === '1') {
-      history.replaceState(null, '', window.location.pathname);
-    }
   }
 
   logout() { void this.authSvc.logout(); }

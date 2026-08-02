@@ -53,7 +53,7 @@ export class DiaryComponent {
   readonly searching = signal(false);
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  readonly popular = computed(() => this.query().trim() ? [] : this.foodService.popular());
+  readonly popular = computed(() => this.query().trim() ? [] : this.foodService.popular(this.data.recentFoodNames()));
 
   constructor() {
     effect(() => {
@@ -154,7 +154,7 @@ export class DiaryComponent {
     try {
       for (const item of result.items) {
         await this.data.addMeal({
-          foodItemId: item.food.id,
+          foodItemId: undefined,
           foodName: item.food.name,
           mealType: this.activeMeal(),
           quantity: item.quantity,
@@ -203,16 +203,18 @@ export class DiaryComponent {
     this.saving.set(true);
     try {
       await this.data.addMeal({
-        foodItemId: p.food.id,
+        foodItemId: undefined,   // seed-food ids don't exist in the DB — store the name snapshot instead
         foodName: p.food.name,
         mealType: this.activeMeal(),
         quantity: p.quantity,
         calories: p.food.calories, proteinG: p.food.proteinG, carbsG: p.food.carbsG, fatG: p.food.fatG,
         fiberG: p.food.fiberG, sugarG: p.food.sugarG
       });
-      this.foodService.trackRecent(p.food.id);
       this.toast.show(`Added ${p.food.name}`);
       this.modalOpen.set(false);
+    } catch (e) {
+      console.error('add failed', e);
+      this.toast.show('Could not save — check your connection and try again', 'error');
     } finally {
       this.saving.set(false);
     }
@@ -232,11 +234,10 @@ export class DiaryComponent {
     this.toast.show('Saved to your pantry');
     // add it to the meal right away (1 serving) — user adjusts qty afterwards
     await this.data.addMeal({
-      foodItemId: f.id, foodName: f.name, mealType: this.activeMeal(), quantity: 1,
+      foodItemId: undefined, foodName: f.name, mealType: this.activeMeal(), quantity: 1,
       calories: f.calories, proteinG: f.proteinG, carbsG: f.carbsG, fatG: f.fatG,
       fiberG: f.fiberG, sugarG: f.sugarG
     });
-    this.foodService.trackRecent(f.id);
     this.toast.show(`Added ${f.name}`);
     this.modalOpen.set(false);
   }

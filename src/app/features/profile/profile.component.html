@@ -12,7 +12,6 @@
       <div class="avatar">{{ (profile()?.fullName ?? authService.user()?.email ?? '?').charAt(0).toUpperCase() }}</div>
       <h2 style="margin-top:10px">{{ profile()?.fullName ?? authService.user()?.name ?? 'User' }}</h2>
       <p class="muted small">{{ authService.user()?.email }}</p>
-      @if (authService.isDemo()) { <span class="badge" style="background:var(--primary-soft);color:var(--primary);margin-top:8px">✨ Demo account</span> }
       <div class="flex mt-16" style="justify-content:center;gap:8px">
         <button class="btn btn-primary btn-sm" (click)="startEdit()"><app-icon name="edit" [size]="14"/> Edit profile</button>
         <button class="btn btn-ghost btn-sm" (click)="logout()"><app-icon name="logout" [size]="14"/> Sign out</button>
@@ -110,6 +109,6 @@
 
   <div class="card mt-16">
     <div class="card-title">About</div>
-    <p class="muted small">Arogya v2.0 · Your data stays on your device (cloud sync coming when you add Supabase keys).</p>
+    <p class="muted small">Arogya v2.0 · All your data is stored securely in Supabase cloud — nothing is kept on this device.</p>
   </div>
 </div>

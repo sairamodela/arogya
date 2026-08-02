@@ -15,6 +15,18 @@
 
   <div class="auth-form-side">
     <div class="auth-card">
+      @if (!authService.configured) {
+        <div class="setup-warn">
+          <div class="setup-title"><app-icon name="alert" [size]="17"/> Database not connected</div>
+          <p class="small">Arogya stores everything in Supabase (nothing on-device). To enable accounts:</p>
+          <ol class="small">
+            <li>Create a free project at <b>supabase.com</b></li>
+            <li>Run <b>supabase/schema.sql</b> in the SQL Editor</li>
+            <li>Paste your <b>Project URL</b> + <b>anon key</b> into <b>src/environments/environment.ts</b></li>
+          </ol>
+          <p class="small">See <b>docs/SUPABASE_SETUP.md</b> for the full guide.</p>
+        </div>
+      }
       <h2>Welcome back 👋</h2>
       <p class="muted small mb-16">Sign in to continue tracking</p>
 
@@ -36,12 +48,6 @@
 
       <p class="muted small t-center mt-16">New here? <a routerLink="/register">Create an account</a></p>
 
-      <div class="divider"><span>or</span></div>
-
-      <button class="btn btn-ghost btn-block" (click)="demo()">
-        <app-icon name="sparkle" [size]="17"/> Try the live demo
-      </button>
-      <p class="t-center small muted mt-8">Demo account with sample data — no signup needed.</p>
     </div>
   </div>
 </div>

@@ -1,6 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Backend } from './backend';
-import { LocalBackend, SupabaseBackend } from './backend';
+import { SupabaseBackend } from './backend';
 import { AuthService } from './auth.service';
 import { NutritionCalculator } from '../nutrition';
 import type { Profile } from '../models';
@@ -10,7 +9,6 @@ export interface RecommendedTargets { bmr: number; tdee: number; calories: numbe
 
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
-  private local = inject(LocalBackend);
   private supabase = inject(SupabaseBackend);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
@@ -19,22 +17,28 @@ export class ProfileService {
   readonly loaded = signal(false);
   readonly needsOnboarding = computed(() => this.loaded() && !this.profile());
 
-  private backend(): Backend { return this.supabase.getClient() ? this.supabase : this.local; }
-  private get uid(): string { return this.auth.user()?.id ?? 'anonymous'; }
+  private get uid(): string {
+    const id = this.auth.user()?.id;
+    if (!id) throw new Error('Not signed in.');
+    return id;
+  }
 
   async load() {
     if (!this.auth.user()) return;
     try {
-      const p = await this.backend().getProfile(this.uid);
+      const p = await this.supabase.getProfile(this.uid);
       this.profile.set(p);
-    } catch (e) { console.error('profile load failed', e); }
+    } catch (e) {
+      console.error('profile load failed', e);
+      this.toast.show('Could not load your profile', 'error');
+    }
     this.loaded.set(true);
   }
 
   async save(profile: Profile, opts: { silent?: boolean } = {}) {
     this.profile.set(profile);
     try {
-      await this.backend().saveProfile(this.uid, profile);
+      await this.supabase.saveProfile(this.uid, profile);
       if (!opts.silent) this.toast.show('Profile saved');
     } catch (e) {
       console.error('profile save failed', e);

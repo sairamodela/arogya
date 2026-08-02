@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
@@ -14,8 +14,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class LoginComponent {
   private auth = inject(AuthService);
-  private router = inject(Router);
-
+  protected readonly authService = this.auth;
+  
   email = '';
   password = '';
   error = '';
@@ -27,15 +27,11 @@ export class LoginComponent {
     this.busy.set(true);
     try {
       await this.auth.login(this.email, this.password);
-      this.router.navigate(['/dashboard']);
+      window.location.href = '/dashboard';
     } catch (e: any) {
       this.error = e.message ?? 'Login failed.';
     } finally {
       this.busy.set(false);
     }
-  }
-
-  demo() {
-    window.location.href = '/?demo=1';
   }
 }

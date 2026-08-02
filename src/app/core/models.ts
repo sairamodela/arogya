@@ -100,8 +100,6 @@ export interface SessionUser {
   id: string;
   email: string;
   name?: string;
-  isDemo: boolean;
-  isRemote: boolean;
 }
 
 export interface LocalUserData {
